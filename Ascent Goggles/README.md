@@ -8,7 +8,7 @@ fpvOS is a free, open replacement for the software on Caddx Ascent receivers and
 
 ## Start
 
-Unpack the zip. Windows: double-click START.bat. Linux: `sh start.sh`.
+Unpack the zip. Windows: double-click START.bat. Mac (new): in Terminal, `bash` and the file `START.command`, see its README.txt. Linux: `sh start.sh`.
 The first time it downloads Linux (about 100 MB, from Ubuntu). Later starts take about 10 to 20 seconds.
 
 ```

@@ -12,14 +12,24 @@ Unofficial. Not made, checked or supported by DJI, HDZero, Caddx, fpvOS or by th
 
 The newest version for each pair of DJI goggles, each in its own folder:
 
-| | Windows | Linux | Version | How to |
-|---|---|---|---|---|
-| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, pretend radio: OpenIPC and analog mods from their own menus; Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
-| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, live video, pretend radio | [readme](source/g2/README.md) |
-| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
-| [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
+| | Windows | Mac (new) | Linux | Version | How to |
+|---|---|---|---|---|---|
+| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%207.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, pretend radio: OpenIPC and analog mods from their own menus; Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
+| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%207.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, live video, pretend radio | [readme](source/g2/README.md) |
+| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
+| [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Mac](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
 
-On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows or `sh start.sh` on Linux. The first start downloads about 530 MB (FPV Goggles V2: 350 MB) from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
+On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows, `bash START.command` in Terminal on a Mac, or `sh start.sh` on Linux. The first start downloads about 530 MB (FPV Goggles V2: 350 MB) from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
+
+### Mac versions (new, please try them)
+
+**Not tried on a real person's Mac yet.** So far tested only on Linux. Please tell us what happens, good or bad.
+
+- **Apple chip, macOS 15 or newer:** the goggles' programs run on the Mac's own processor. Naco found that this works: Goggles 2 started in 3 seconds. If it fails, the emulator changes to the slow mode by itself. FPV Goggles V2 and HDZero always use the slow mode.
+- **Before the first start:** [Homebrew](https://brew.sh). The emulator then gets QEMU with it, after asking you.
+- **How:** open Terminal, type `bash` and a space, drag `START.command` into the window, press Enter. macOS blocks a double-click until you allow it.
+- **Missing:** `live window` (use `live screen` or `live open58`).
+- The same goggles as in the Windows zip with that number, byte for byte.
 
 ### Pretend radio: OpenIPC and analog mods (new, Goggles 3)
 
@@ -63,10 +73,10 @@ The older DJI goggles for Air Unit, Vista and FPV Drone, with WTFOS's mod loader
 
 Emulators of the goggles themselves, running their own open programs:
 
-| | Windows | Linux | Version | How to |
-|---|---|---|---|---|
-| [HDZero Goggle, Goggle 2, BoxPro](HDZero%20Goggles/) | [Windows](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Windows%20-%20Update%202.zip) | [Linux](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Linux%20-%20Update%202.zip) | Update 2 | [readme](HDZero%20Goggles/README.md) |
-| [Ascent Goggles with fpvOS](Ascent%20Goggles/) | [Windows](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](Ascent%20Goggles/README.md) |
+| | Windows | Mac (new) | Linux | Version | How to |
+|---|---|---|---|---|---|
+| [HDZero Goggle, Goggle 2, BoxPro](HDZero%20Goggles/) | [Windows](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Windows%20-%20Update%202.zip) | [Mac](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Mac%20-%20Update%202.zip) | [Linux](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Linux%20-%20Update%202.zip) | Update 2 | [readme](HDZero%20Goggles/README.md) |
+| [Ascent Goggles with fpvOS](Ascent%20Goggles/) | [Windows](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Mac](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](Ascent%20Goggles/README.md) |
 
 ![HDZero and Ascent goggles in the emulator](source/brand-goggles/overview.png)
 

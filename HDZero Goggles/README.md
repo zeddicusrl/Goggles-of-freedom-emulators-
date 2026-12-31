@@ -8,7 +8,7 @@ The real HDZero goggles program (their public source, version 9.6.0, not changed
 
 ## Start
 
-Unpack the zip. Windows: double-click one of the START files. Linux: `sh start.sh goggle` (or `goggle2`, `boxpro`).
+Unpack the zip. Windows: double-click one of the START files. Mac (new): in Terminal, `bash` and the file `START HDZero Goggle.command`, see its README.txt. Linux: `sh start.sh goggle` (or `goggle2`, `boxpro`).
 The first time it downloads Linux (about 100 MB, from Ubuntu). Later starts take about 10 to 20 seconds.
 The goggles scan by themselves and find a pretend transmitter on channel R1.
 
