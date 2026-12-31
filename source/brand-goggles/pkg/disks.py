@@ -1,6 +1,6 @@
 """Makes the emulator's disks with nothing but Python, the first time. SPDX: MIT
 The folder parts holds what we may give out. Linux itself comes from Ubuntu's own servers and is checked: the arm64 kernel and four of its modules (GPL-2.0)."""
-import gzip, hashlib, lzma, os, shutil, sys, tarfile, urllib.request
+import gzip, hashlib, lzma, os, shutil, subprocess, sys, tarfile, urllib.request
 import cpio
 HERE = os.path.dirname(os.path.abspath(__file__)); DL = os.path.join(HERE, 'downloads'); D = os.path.join(HERE, 'disks'); PARTS = os.path.join(HERE, 'parts')
 V = '6.8.0-166'; T = f'{V}-generic_{V}.166_arm64.deb'; U = ('https://ports.ubuntu.com/ubuntu-ports/pool/main/l/linux/', 'http://snapshot.ubuntu.com/ubuntu/20261229T000000Z/pool/main/l/linux/')      # the first drops old versions, the second keeps them
@@ -26,6 +26,8 @@ def get(name, want):
             if sha(q) == want: os.replace(q, p); return p
             print('  not the file expected'); os.unlink(q)
         except OSError as x: print(f'  did not work: {x}')
+        if shutil.which('curl') and sys.platform != 'win32':          # some Pythons on a Mac come without certificates; curl has the system's
+            if subprocess.run(['curl', '-fL', '--retry', '3', *([]), '-o', q, u + name]).returncode == 0 and sha(q) == want: os.replace(q, p); return p
     sys.exit(f'\nCould not download {name}. Check the internet connection and start again.')
 def deb(p):
     """the files inside a .deb"""

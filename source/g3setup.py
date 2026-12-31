@@ -1,7 +1,7 @@
-"""Makes the emulator's disks, with nothing but Python. Used by START.bat on Windows; works on Linux too (setup.sh does the same with Linux's tools). SPDX: MIT
+"""Makes the emulator's disks, with nothing but Python. Used by START.bat on Windows and START.command on a Mac; works on Linux too (setup.sh does the same with Linux's tools). SPDX: MIT
 disks.pack holds our own part of the disks. What belongs to others is downloaded from its makers, checked, and put into the places that parts.json names:
   from Google: some files of an Android system image, 9 for arm64 or, for the FPV Goggles V2, 6 for 32-bit ARM (terms: https://developer.android.com/studio/terms)     from Ubuntu: the arm64 kernel and some of its modules (GPL-2.0)"""
-import gzip, hashlib, json, lzma, os, shutil, struct, sys, urllib.request, zipfile
+import gzip, hashlib, json, lzma, os, shutil, struct, subprocess, sys, urllib.request, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); DL = os.path.join(HERE, 'downloads'); D = os.path.join(HERE, 'disks')
 def sha(p):
     h = hashlib.sha256(); n = 0
@@ -24,6 +24,8 @@ def get(name, want, urls, range=None):
             if sha(q) == want: os.replace(q, p); return p
             print('  not the file expected'); os.unlink(q)
         except OSError as x: print(f'  did not work: {x}')
+        if shutil.which('curl') and sys.platform != 'win32':          # some Pythons on a Mac come without certificates; curl has the system's
+            if subprocess.run(['curl', '-fL', '--retry', '3', *(['-r', f'{range[0]}-{range[1]}'] if range else []), '-o', q, u]).returncode == 0 and sha(q) == want: os.replace(q, p); return p
     sys.exit(f'\nCould not download {name}. Check the internet connection and start again.')
 def main():
     P = json.load(open(os.path.join(HERE, 'parts.json'))); ready = os.path.join(D, 'ready')

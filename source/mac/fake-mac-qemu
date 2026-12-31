@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""For tests on Linux: a QEMU that looks like Homebrew's on an Apple chip. Fast mode becomes another pretend processor than the goggles' own (it can run 32-bit programs, an Apple chip can't); the window becomes none.
+QEMU=.../fake-mac-qemu G3_AS_MAC=1 (brand goggles: HZ_AS_MAC=1) bash START.command      FAKE_HVF=refuse: the fast mode stops at once; FAKE_HVF=hang: it never gets anywhere"""
+import os, sys
+a = sys.argv[1:]; real = '/usr/bin/qemu-system-aarch64'; how = os.environ.get('FAKE_HVF')
+if a[-2:] == ['-accel', 'help']: print('Accelerators supported in QEMU binary:\nhvf\ntcg'); sys.exit()
+if a[-2:] == ['-display', 'help']: print('Available display backend types:\nnone\ncocoa'); sys.exit()
+for i, x in enumerate(a):
+    if x == 'host' and a[i - 1] == '-cpu': assert 'hvf' in a; a[i] = 'neoverse-n1'
+    elif x == '-display': assert a[i + 1] in ('none', 'cocoa,show-cursor=on'), a[i + 1]; a[i + 1] = 'none'
+    elif x == '-append' and 'hvf' in a and how == 'hang': a[i + 1] += ' init=/bin/none rdinit=/bin/none panic=0'
+if 'hvf' in a:
+    if how == 'refuse': sys.exit('qemu-system-aarch64: -accel hvf: Error: ret = HV_UNSUPPORTED')
+    a[a.index('hvf')] = 'tcg,thread=multi'
+os.execv(real, [real] + a)

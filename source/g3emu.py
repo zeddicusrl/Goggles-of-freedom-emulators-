@@ -1,6 +1,7 @@
-"""Runs the Goggles 3 emulator (qemu-system-aarch64) on Linux or Windows and gives tests a cable, buttons, a screen and a power switch."""
+"""Runs the Goggles 3 emulator (qemu-system-aarch64) on Linux, Windows or a Mac and gives tests a cable, buttons, a screen and a power switch."""
 import hashlib, json, os, re, shlex, shutil, socket, struct, subprocess, sys, tarfile, tempfile, threading, time
 WIN = os.name == 'nt' or bool(os.environ.get('G3_AS_WINDOWS'))         # no unix sockets, no Linux disk tools: network ports on this computer only, and a tar file as the inbox
+MAC = sys.platform == 'darwin' or bool(os.environ.get('G3_AS_MAC')); TAR = WIN or MAC       # a Mac: sockets as on Linux, but none of Linux's disk tools
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = open(os.path.join(HERE, 'MODEL')).read().strip() if os.path.exists(os.path.join(HERE, 'MODEL')) else 'g3'; NAME = 'FPV Goggles V2' if MODEL == 'v2' else 'Goggles ' + MODEL[1]; UPDATE = open(os.path.join(HERE, 'UPDATE')).read().strip() if os.path.exists(os.path.join(HERE, 'UPDATE')) else '?'
 DISKS = os.path.join(HERE, 'disks')
@@ -26,12 +27,21 @@ def cpu():
     return 'cortex-a55' if 'cortex-a55' in h else 'cortex-a76' if 'cortex-a76' in h else 'max'
 
 def window_kind():
-    h = subprocess.run([qemu(), '-display', 'help'], capture_output=True, text=True).stdout.split(); return 'sdl' if 'sdl' in h or 'gtk' not in h else 'gtk'      # sdl: the whole picture in a window of any size
+    h = subprocess.run([qemu(), '-display', 'help'], capture_output=True, text=True).stdout.split()
+    if 'cocoa' in h: return 'cocoa'
+    return 'sdl' if 'sdl' in h or 'gtk' not in h else 'gtk'      # sdl: the whole picture in a window of any size
+
+CAREFUL = False         # settings.txt: mac = careful, or the fast mode did not start
+def native():
+    """a Mac with an Apple chip can run the goggles' programs on its own processor (Naco tried this first: a start in 3 seconds). It has no 32-bit mode, which the FPV Goggles V2 need"""
+    if not MAC or CAREFUL or MODEL == 'v2': return False
+    try: return 'hvf' in subprocess.run([qemu(), '-accel', 'help'], capture_output=True, text=True).stdout.split() and ('G3_AS_MAC' in os.environ or subprocess.run(['sysctl', '-n', 'hw.optional.arm64'], capture_output=True, text=True).stdout.strip() == '1')
+    except OSError: return False
 
 class Emu:
     # slow=True: time inside runs as slowly as the pretend processor, so that video programs keep up (their picture is then right, but in slow motion)
     def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False):
-        self.one, self.two = threading.RLock(), threading.RLock(); self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None
+        self.one, self.two = threading.RLock(), threading.RLock(); self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None; self.fast = not slow and native()
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
         for d in ('system', 'vendor', 'data', 'cache', 'blackbox'):
@@ -44,18 +54,28 @@ class Emu:
         """a folder that appears read-only at /tmp/inbox after the next power-on"""
         img = f'{self.w}/inbox.img'
         if os.path.exists(img): os.unlink(img)
-        if WIN:
+        if TAR:
             with tarfile.open(img, 'w', format=tarfile.GNU_FORMAT) as t: t.add(folder, '.', filter=lambda i: (setattr(i, 'mode', 0o755), i)[1])
             self.inbox = img; return
         size = max(96, int(subprocess.run(['du', '-smL', folder], capture_output=True, text=True).stdout.split()[0]) * 6 // 5 + 32); subprocess.run(['truncate', '-s', f'{size}M', img], check=True); subprocess.run(['mke2fs', '-q', '-F', '-t', 'ext4', '-d', folder, img], check=True); self.inbox = img
     def on(self):
+        try: return self._on()
+        except RuntimeError as x:
+            if not self.fast: raise
+            self._careful(x); return self._on()
+    def _careful(self, why):
+        """the Mac's own processor didn't do: the pretend one, which is slower but the same as on Windows and Linux"""
+        global CAREFUL
+        CAREFUL = True; self.fast = False; print(f'The fast mode did not work on this Mac ({str(why).strip().splitlines()[0][:200]}). Trying again in the slow one.', flush=True); shutil.copy(f'{self.w}/qemu.err', f'{self.w}/fast-mode-qemu.txt'); os.path.exists(self.log) and shutil.copy(self.log, f'{self.w}/fast-mode-console.txt')
+        self.p.kill(); self.p.wait(); self.up = False
+    def _on(self):
         self.boots += 1; self.log = f'{self.w}/console.{self.boots}.log'
         t = self.t = tempfile.mkdtemp(prefix='g3')           # short paths for the sockets
         if WIN: ports = {}
         for n in 'cqfv' if WIN else '':                           # a free port each
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
         self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfv'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
-        a = [qemu(), '-M', 'virt', '-cpu', cpu(), '-smp', '4', *(['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', '3072' if MODEL == 'v2' else '2048', '-kernel', f'{self.src}/kernel', '-nodefaults',
+        a = [qemu(), '-M', 'virt', '-cpu', 'host' if self.fast else cpu(), '-smp', '4', *(['-accel', 'hvf'] if self.fast else ['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', '3072' if MODEL == 'v2' else '2048', '-kernel', f'{self.src}/kernel', '-nodefaults',
              '-append', f'root=/dev/vda ro rootfstype=ext4 init=/sbin/g3boot console=ttyAMA0 loglevel=5 panic=-1 security=selinux selinux=1 enforcing=0 fbcon=map:9 vt.global_cursor_default=0 g3.time={int(time.time())} ' + ('mem=2G ' + 'g3.slow=1 ' * bool(self.slow) if MODEL == 'v2' else '') + self.append,
              '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
              '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=f,{host("f")},server=on,wait=off', '-device', 'virtserialport,chardev=f,name=files', '-chardev', f'socket,id=v,{host("v")},server=on,wait=off', '-device', 'virtserialport,chardev=v,name=video', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
@@ -91,6 +111,11 @@ class Emu:
             if 'return' in r: return r['return']
             if 'error' in r: raise RuntimeError(r['error'])
     def ready(self, limit=120):
+        try: return self._ready(min(limit, 60) if self.fast else limit)
+        except RuntimeError as x:
+            if not self.fast or 'BRICK' in str(x): raise
+            self._careful(x); return self._on()._ready(max(limit, 240))
+    def _ready(self, limit):
         self.c.settimeout(1); end = time.time() + limit
         while time.time() < end:
             if self.p.poll() is not None: raise RuntimeError('the emulator stopped during start-up')
@@ -247,6 +272,7 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   cut                      pulls the battery and puts it back
   off                      switches off
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)').replace(' (Goggles 2 only)\n  cut', '\n  cut' if MODEL == 'g2' else ' (Goggles 2 only)\n  cut')
+if MODEL != 'v2' and not os.path.isdir(os.path.join(HERE, 'signals')): HELP = '\n'.join(l for l in HELP.splitlines() if 'live hdzero' not in l and 'live openipc' not in l)
 if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  radio', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
 def settings(path):
     """the file settings.txt: lines like  slow = yes"""
@@ -263,6 +289,8 @@ def main():
     o = a.parse_args(); s = settings(o.settings)
     if s.get('slow') == 'yes': o.slow = True
     if s.get('adb') == 'yes': o.adb = True
+    global CAREFUL
+    if s.get('mac') == 'careful': CAREFUL = True
     fw = (o.firmware or s.get('firmware', '')) if MODEL == 'g2' else ''; os.makedirs(o.work, exist_ok=True)
     o.v2 = ' '.join(f'g3.{k}={v}' for k, v in (('mode', {'fpv': 'fpv'}.get(s.get('mode', ''))), ('radio', {'1.07': '1070', 'other': 'other'}.get(s.get('radio', ''))), ('fw', {'other': 'other'}.get(s.get('firmware', '')))) if v) if MODEL == 'v2' else ''
     zips = sorted(os.path.join(o.mods, f) for f in os.listdir(o.mods) if f.lower().endswith('.zip')) if o.mods and os.path.isdir(o.mods) else []
@@ -276,7 +304,7 @@ def main():
     import live; L = live.Live(e); e.mods = o.mods
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)
-    e.on().ready(1200 if o.slow else 240); print('Ready. In the window: click the buttons, or arrows, Enter = OK, Esc = BACK. Here: shell commands, or help')
+    e.on().ready(1200 if o.slow else 240); MAC and print('Speed: this Mac\'s own processor (fast).' if e.fast else 'Speed: a pretend processor (slow).'); print('Ready. In the window: click the buttons, or arrows, Enter = OK, Esc = BACK. Here: shell commands, or help')
     if zips and MODEL == 'v2':
         now = ' '.join(hashlib.sha256(open(z, 'rb').read()).hexdigest() for z in zips); seen = os.path.join(o.work, 'installed')
         if (not os.path.exists(seen) or open(seen).read() != now) and install_v2(e, zips): open(seen, 'w').write(now)

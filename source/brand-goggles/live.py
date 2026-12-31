@@ -8,7 +8,7 @@ Sources (settings.txt, or typed in the black window after the word live):
   file PATH       a video, over and over; needs ffmpeg
 Only reads: nothing is transmitted, and nothing leaves this computer. SPDX: MIT"""
 import base64, ctypes, json, os, re, shutil, socket, struct, subprocess, sys, threading, time, urllib.request
-WINDOWS = os.name == 'nt'
+WINDOWS = os.name == 'nt'; MAC = sys.platform == 'darwin' or bool(os.environ.get('HZ_AS_MAC'))
 class Stop(Exception): pass
 class Trouble(Exception): """said to the user as it is; tried again later"""
 
@@ -106,6 +106,7 @@ def open58(live):
 # ---- a window or the screen of Windows ----
 def grab(live, name):
     """name None: the whole main screen"""
+    if MAC: return macscreen(live, name)
     if not WINDOWS: return x11(live, name)
     from ctypes import wintypes as T
     u, g = ctypes.WinDLL('user32', use_last_error=True), ctypes.WinDLL('gdi32'); P = ctypes.c_void_p
@@ -153,6 +154,12 @@ def grab(live, name):
             live.show(w, h, rgb(b, 2, 1, 0), fit(w, h)); live.wait(max(.001, 1 / 30 - (time.time() - t0)))
     finally:
         g.DeleteDC(dc); g.DeleteDC(wdc); bmp and g.DeleteObject(bmp); whole and g.DeleteObject(whole); u.ReleaseDC(None, sdc)
+def macscreen(live, name):
+    if name is not None: raise Trouble('Showing one window does not work on a Mac yet. Use  live screen  for the whole screen, or  live open58.')
+    c = [x for x in cameras(True) if x[1].lower().startswith('capture screen')]
+    if shutil.which('ffmpeg') and not c: raise Trouble('ffmpeg finds no screen on this Mac.')
+    live.say('If nothing comes: System Settings, Privacy & Security, Screen Recording: allow Terminal, then start Terminal again.')
+    video(live, ['-f', 'avfoundation', '-capture_cursor', '1', '-framerate', '30', '-i', f'{c[0][0] if c else 0}:none'], 'Live from this computer: the screen')
 def x11(live, name):
     if name is None: a = ['-f', 'x11grab', '-framerate', '30', '-i', os.environ.get('DISPLAY', ':0')]
     else:
@@ -166,7 +173,7 @@ def x11(live, name):
 # ---- everything ffmpeg can open ----
 def video(live, args, what):
     ff = shutil.which('ffmpeg') or next((p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ffmpeg.exe'),) if os.path.isfile(p)), None)
-    if not ff: raise Trouble('This needs ffmpeg. ' + ('In a new black window:  winget install Gyan.FFmpeg   then start the emulator again.' if WINDOWS else 'sudo apt install ffmpeg'))
+    if not ff: raise Trouble('This needs ffmpeg. ' + ('In a new black window:  winget install Gyan.FFmpeg   then start the emulator again.' if WINDOWS else 'In a new Terminal window:  brew install ffmpeg   then start the emulator again.' if MAC else 'sudo apt install ffmpeg'))
     W, H = 1280, 720; f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30'
     p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-nostdin', *args, '-an', '-vf', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
@@ -177,7 +184,12 @@ def video(live, args, what):
             if not any_: any_ = True; live.say('The picture is coming.')
             live.show(W, H, b, (1920, 1080))
     finally: live.child = None; p.kill(); p.wait()
-def cameras():
+def cameras(numbers=False):
+    if MAC:
+        ff = shutil.which('ffmpeg')
+        if not ff: return []
+        t = subprocess.run([ff, '-hide_banner', '-f', 'avfoundation', '-list_devices', 'true', '-i', ''], capture_output=True).stderr.decode(errors='replace').split('audio devices')[0]
+        c = re.findall(r'\] \[(\d+)\] (.+)', t); return c if numbers else [n for _, n in c]
     if WINDOWS:
         ff = shutil.which('ffmpeg')
         if not ff: return []
@@ -188,6 +200,10 @@ def camera(live, name):
         c = cameras(); m = [x for x in c if name and name.lower() in x.lower()]
         if shutil.which('ffmpeg') and not m: raise Trouble(f'No capture device called "{name}". There is: ' + (', '.join(c) or 'none'))
         a = ['-f', 'dshow', '-rtbufsize', '64M', '-i', 'video=' + (m[0] if m else name)]
+    elif MAC:
+        c = cameras(True); m = [x for x in c if name.lower() in x[1].lower()]
+        if shutil.which('ffmpeg') and not m: raise Trouble(f'No capture device called "{name}". There is: ' + (', '.join(x[1] for x in c) or 'none'))
+        a = ['-f', 'avfoundation', '-framerate', '30', '-i', f'{m[0][0] if m else 0}:none']
     else: a = ['-f', 'v4l2', '-i', name or '/dev/video0']
     video(live, a, f'Live from the capture device {name}'[:120])
 def file(live, path):

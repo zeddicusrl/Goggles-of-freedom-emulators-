@@ -1,6 +1,6 @@
-"""Runs a pretend pair of FPV goggles (qemu-system-aarch64) on Linux or Windows: window, buttons, a picture from this computer, a folder as SD card, a command line. SPDX: MIT"""
+"""Runs a pretend pair of FPV goggles (qemu-system-aarch64) on Linux, Windows or a Mac: window, buttons, a picture from this computer, a folder as SD card, a command line. SPDX: MIT"""
 import json, os, re, shlex, shutil, socket, subprocess, sys, tarfile, tempfile, threading, time
-WIN = os.name == 'nt' or bool(os.environ.get('HZ_AS_WINDOWS'))
+WIN = os.name == 'nt' or bool(os.environ.get('HZ_AS_WINDOWS')); MAC = sys.platform == 'darwin' or bool(os.environ.get('HZ_AS_MAC'))
 HERE = os.path.dirname(os.path.abspath(__file__)); DISKS = os.path.join(HERE, 'disks')
 def word(f, d): p = os.path.join(HERE, f); return open(p).read().strip() if os.path.exists(p) else d
 UPDATE = word('UPDATE', '1'); MODELS = {'goggle': 'HDZero Goggle', 'goggle2': 'HDZero Goggle 2', 'boxpro': 'HDZero BoxPro', 'ascent': 'Ascent Goggles'}
@@ -13,7 +13,13 @@ def qemu():
 def cpu():
     h = subprocess.run([qemu(), '-M', 'virt', '-cpu', 'help'], capture_output=True, text=True).stdout; return 'cortex-a55' if 'cortex-a55' in h else 'cortex-a53'      # one that also runs 32-bit programs, as HDZero's are
 def window_kind():
-    h = subprocess.run([qemu(), '-display', 'help'], capture_output=True, text=True).stdout.split(); return 'sdl' if 'sdl' in h or 'gtk' not in h else 'gtk'
+    h = subprocess.run([qemu(), '-display', 'help'], capture_output=True, text=True).stdout.split(); return 'cocoa' if 'cocoa' in h else 'sdl' if 'sdl' in h or 'gtk' not in h else 'gtk'
+CAREFUL = False
+def native(model):
+    """a Mac with an Apple chip can run the Ascent's programs on its own processor. HDZero's are 32-bit, which it can't"""
+    if not MAC or CAREFUL or model != 'ascent': return False
+    try: return 'hvf' in subprocess.run([qemu(), '-accel', 'help'], capture_output=True, text=True).stdout.split() and ('HZ_AS_MAC' in os.environ or subprocess.run(['sysctl', '-n', 'hw.optional.arm64'], capture_output=True, text=True).stdout.strip() == '1')
+    except OSError: return False
 def copy(a, b):
     """a disk copied without its empty parts"""
     with open(a, 'rb') as f, open(b, 'wb') as g:
@@ -24,10 +30,19 @@ def copy(a, b):
 
 class Emu:
     def __init__(self, work, model, disks=DISKS, card=None, window=False, size=None, append=''):
-        self.w, self.model, self.src, self.folder, self.window, self.append = work, model, disks, card, window, append; self.size = size or (1600, 720); self.live = None; self.p = None; self.boots = 0; os.makedirs(work, exist_ok=True)
+        self.w, self.model, self.src, self.folder, self.window, self.append = work, model, disks, card, window, append; self.size = size or (1600, 720); self.live = None; self.p = None; self.boots = 0; self.fast = native(model); os.makedirs(work, exist_ok=True)
         a, b = f'{disks}/{model}/app.img', f'{work}/app.img'
         if not os.path.exists(b) or os.path.getmtime(a) > os.path.getmtime(b): copy(a, b)
     def on(self):
+        try: return self._on()
+        except RuntimeError as x:
+            if not self.fast: raise
+            self._careful(x); return self._on()
+    def _careful(self, why):
+        """the Mac's own processor didn't do: the pretend one, slower, as on Windows and Linux"""
+        self.fast = False; print(f'The fast mode did not work on this Mac ({str(why).strip().splitlines()[0][:200]}). Trying again in the slow one.', flush=True); shutil.copy(f'{self.w}/qemu.err', f'{self.w}/fast-mode-qemu.txt'); os.path.exists(self.log) and shutil.copy(self.log, f'{self.w}/fast-mode-console.txt')
+        self.p.kill(); self.p.wait(); self.up = False
+    def _on(self):
         self.boots += 1; self.log = f'{self.w}/console.{self.boots}.log'; t = self.t = tempfile.mkdtemp(prefix='hz'); m = self.model; copy(f'{self.src}/sd.img', f'{self.w}/sd.img')
         with tarfile.open(f'{self.w}/sdfiles.tar', 'w', format=tarfile.GNU_FORMAT) as f:
             if self.folder and os.path.isdir(self.folder): f.add(self.folder, '.', filter=lambda i: None if os.path.basename(i.name) == 'put-files-here.txt' else (setattr(i, 'mode', 0o755), i)[1])
@@ -36,7 +51,7 @@ class Emu:
         for n in 'cq' if WIN else '':
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
         self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cq'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
-        a = [qemu(), '-M', 'virt', '-cpu', cpu(), '-smp', '4', '-accel', 'tcg,thread=multi', '-m', '1024', '-kernel', f'{self.src}/kernel', '-initrd', f'{self.src}/{m}/start.cpio', '-nodefaults',
+        a = [qemu(), '-M', 'virt', '-cpu', 'host' if self.fast else cpu(), '-smp', '4', '-accel', 'hvf' if self.fast else 'tcg,thread=multi', '-m', '1024', '-kernel', f'{self.src}/kernel', '-initrd', f'{self.src}/{m}/start.cpio', '-nodefaults',
              '-append', f'rdinit=/init console=ttyAMA0 loglevel=4 panic=-1 fbcon=map:9 vt.global_cursor_default=0 hz.time={int(time.time())} {self.append}', '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
              '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
              '-device', 'virtio-gpu-pci,xres=%d,yres=%d' % self.size, '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci', '-display', window_kind() + ',show-cursor=on' if self.window else 'none', '-name', f'{MODELS[m]} emulator - Update {UPDATE} (the picture takes a few seconds)']
@@ -57,6 +72,11 @@ class Emu:
             if 'return' in r: return r['return']
             if 'error' in r: raise RuntimeError(r['error'])
     def ready(self, limit=180):
+        try: return self._ready(60 if self.fast else limit)
+        except RuntimeError as x:
+            if not self.fast: raise
+            self._careful(x); return self._on()._ready(limit)
+    def _ready(self, limit):
         self.c.settimeout(1); end = time.time() + limit
         while time.time() < end:
             if self.p.poll() is not None: raise RuntimeError('the emulator stopped during start-up: ' + open(f'{self.w}/qemu.err').read())
@@ -126,9 +146,11 @@ def main():
     a = argparse.ArgumentParser(description='Start the pretend goggles.'); a.add_argument('work', help='folder for this pair of goggles (kept between starts)'); a.add_argument('--model', choices=MODELS); a.add_argument('--card', help='folder that is the SD card'); a.add_argument('--no-window', action='store_true'); a.add_argument('--big', action='store_true'); a.add_argument('--live'); a.add_argument('--settings')
     o = a.parse_args(); s = settings(o.settings); m = o.model or s.get('model', '').lower().replace(' ', '') or sorted(d for d in os.listdir(DISKS) if d in MODELS)[0]
     if m not in MODELS or not os.path.isdir(os.path.join(DISKS, m)): raise SystemExit(f'There is no model "{m}". There is: ' + ', '.join(d for d in MODELS if os.path.isdir(os.path.join(DISKS, d))))
+    global CAREFUL
+    if s.get('mac', '').lower() == 'careful': CAREFUL = True
     e = Emu(os.path.join(o.work, m), m, card=o.card, window=not o.no_window, size=(2400, 1080) if o.big or s.get('big', '').lower() == 'yes' else None)
     if m == 'ascent' and (s.get('osd', '').lower() or ('on' if (o.live or s.get('live', 'test')) == 'test' else 'off')) in ('off', 'no'): e.append = 'hz.osd=off'
-    import live; L = live.Live(e); print(f'Starting: {MODELS[m]}.'); e.on().ready()
+    import live; L = live.Live(e); print(f'Starting: {MODELS[m]}.'); e.on().ready(); MAC and print('Speed: this Mac\'s own processor (fast).' if e.fast else 'Speed: a pretend processor (slow).')
     def world():
         for k in ('battery', 'channel', 'temp', 'move', 'osd'):
             if s.get(k): e.sh(f'hz set {k} {shlex.quote(s[k])}')

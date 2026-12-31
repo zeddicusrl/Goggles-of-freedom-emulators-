@@ -5,7 +5,7 @@ The pretend processor is much slower than the real one, so it comes in pieces: a
   signal drone.cs16           a recording made with Open58, over and over
 Needs Tinkerglass with its Analog mod in the folder mods, and numpy (fetched the first time, only into this folder). Receives only. SPDX: MIT"""
 import glob, os, re, shutil, struct, subprocess, sys, tempfile, time
-WINDOWS = os.name == 'nt'; SLOWER = 8
+WINDOWS = os.name == 'nt'; MAC = sys.platform == 'darwin' or bool(os.environ.get('G3_AS_MAC')); SLOWER = 8
 def folder(hint):
     names = ('build/windows/kp_live.exe', 'kp_live.exe') if WINDOWS else ('build/desktop/kp_live', 'kp_live'); top = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); home = os.path.expanduser('~')
     for d in [hint] if hint else [os.path.dirname(top), top, *(os.path.join(home, x) for x in ('Downloads', 'Desktop', 'Documents', ''))]:
@@ -17,7 +17,7 @@ def numpy(live):
     try: import numpy; return
     except ImportError: pass
     from live import Trouble
-    if not WINDOWS: raise Trouble('This needs numpy: sudo apt install python3-numpy')
+    if not WINDOWS and not (MAC and sys.prefix != sys.base_prefix): raise Trouble('This needs numpy: sudo apt install python3-numpy')
     live.say('Fetching numpy (about 15 MB) into this folder, once.'); r = subprocess.run([sys.executable, '-I', '-m', 'pip', 'install', '--quiet', '--only-binary', ':all:', 'numpy'], capture_output=True, text=True)
     import importlib; importlib.invalidate_caches()
     try: import numpy

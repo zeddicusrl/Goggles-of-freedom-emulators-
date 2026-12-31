@@ -1,0 +1,25 @@
+# Starts the Mac zips of this branch on GitHub's own Macs. Their chips can't start the fast mode (no virtual machines inside a virtual machine), so this tries the slow one, and the switch to it.
+name: Try the Mac versions
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-lw1ub4]
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start all six
+        run: bash source/mac/try.sh "$RUNNER_TEMP/try"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-${{ matrix.os }}
+          path: ${{ runner.temp }}/try/result
