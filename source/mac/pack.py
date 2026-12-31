@@ -22,7 +22,7 @@ START = '''START
    the App Store. System Settings, Privacy & Security, at the bottom: Open Anyway.
 3. The first start needs Homebrew (https://brew.sh). It installs QEMU with it, after asking you, and downloads
    about @MB@ MB from @FROM@.
-4. A window with the pretend goggles opens. It can be small: menu View, Zoom To Fit, then drag its corner.
+4. A window with the pretend goggles opens. Too small or too big: menu View, Zoom To Fit, then drag its corner.
 
 
 WHAT TO EXPECT ON A MAC

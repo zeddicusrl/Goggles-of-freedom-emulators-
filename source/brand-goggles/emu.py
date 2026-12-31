@@ -52,7 +52,8 @@ class Emu:
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
         self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cq'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
         a = [qemu(), '-M', 'virt', '-cpu', 'host' if self.fast else cpu(), '-smp', '4', '-accel', 'hvf' if self.fast else 'tcg,thread=multi', '-m', '1024', '-kernel', f'{self.src}/kernel', '-initrd', f'{self.src}/{m}/start.cpio', '-nodefaults',
-             '-append', f'rdinit=/init console=ttyAMA0 loglevel=4 panic=-1 fbcon=map:9 vt.global_cursor_default=0 hz.time={int(time.time())} {self.append}', '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
+             '-append', f'rdinit=/init console=ttyAMA0 loglevel=4 panic=-1 fbcon=map:9 vt.global_cursor_default=0 hz.time={int(time.time())} ' + ('video=Virtual-1:%dx%d ' % self.size if MAC else '') + self.append,       # a Mac's window begins at 640 x 480 and would make the goggles' screen as small
+             '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
              '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
              '-device', 'virtio-gpu-pci,xres=%d,yres=%d' % self.size, '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci', '-display', window_kind() + ',show-cursor=on' if self.window else 'none', '-name', f'{MODELS[m]} emulator - Update {UPDATE} (the picture takes a few seconds)']
         for i, (n, f) in enumerate((('APP', 'app.img'), ('SDCARD', 'sd.img'), ('SDFILES', 'sdfiles.tar'), ('SDOUT', 'sdout.tar'))): a += ['-drive', f'if=none,id=d{i},format=raw,file={self.w}/{f}', '-device', f'virtio-blk-pci,drive=d{i},serial={n}']

@@ -8,6 +8,7 @@ if a[-2:] == ['-display', 'help']: print('Available display backend types:\nnone
 for i, x in enumerate(a):
     if x == 'host' and a[i - 1] == '-cpu': assert 'hvf' in a; a[i] = 'neoverse-n1'
     elif x == '-display': assert a[i + 1] in ('none', 'cocoa,show-cursor=on'), a[i + 1]; a[i + 1] = 'none'
+    elif x.startswith('virtio-gpu-pci'): a[i] = 'virtio-gpu-pci,xres=640,yres=480'       # what the Mac's window tells the goggles at the start
     elif x == '-append' and 'hvf' in a and how == 'hang': a[i + 1] += ' init=/bin/none rdinit=/bin/none panic=0'
 if 'hvf' in a:
     if how == 'refuse': sys.exit('qemu-system-aarch64: -accel hvf: Error: ret = HV_UNSUPPORTED')
