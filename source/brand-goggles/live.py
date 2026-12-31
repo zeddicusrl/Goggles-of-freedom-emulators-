@@ -68,7 +68,7 @@ def label(st):
     return f'Live from Open58: {"HDZero" if hd else "analog"}{", " + ch if ch else ""} (decoded on the PC)'
 def open58(live):
     port = find_open58()
-    if not port: raise Trouble('Open58 is not running on this computer. Start Open58-Web.bat and watch a channel there; the picture then comes by itself.')
+    if not port: raise Trouble('Open58 is not running on this computer. Start ' + ('Open58' if MAC else 'Open58-Web.bat') + ' and watch a channel there; the picture then comes by itself.')
     live.say('Found Open58. Watch a channel there; its picture appears in the goggles.')
     try: w = Web(port, '/ws/view')
     except OSError as x: raise Trouble(f'Open58 did not hand over its picture ({x}). Is it version 0.1.0 or newer?')

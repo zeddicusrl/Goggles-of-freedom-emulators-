@@ -66,7 +66,7 @@ class Emu:
     def _careful(self, why):
         """the Mac's own processor didn't do: the pretend one, which is slower but the same as on Windows and Linux"""
         global CAREFUL
-        CAREFUL = True; self.fast = False; print(f'The fast mode did not work on this Mac ({str(why).strip().splitlines()[0][:200]}). Trying again in the slow one.', flush=True); shutil.copy(f'{self.w}/qemu.err', f'{self.w}/fast-mode-qemu.txt'); os.path.exists(self.log) and shutil.copy(self.log, f'{self.w}/fast-mode-console.txt')
+        CAREFUL = True; self.fast = False; why = ([l for l in str(why).splitlines() if l.strip() and 'warning:' not in l] or ['no reason given'])[0]; print(f'The fast mode did not work on this Mac ({why[:200]}). Trying again in the slow one.', flush=True); shutil.copy(f'{self.w}/qemu.err', f'{self.w}/fast-mode-qemu.txt'); os.path.exists(self.log) and shutil.copy(self.log, f'{self.w}/fast-mode-console.txt')
         self.p.kill(); self.p.wait(); self.up = False
     def _on(self):
         self.boots += 1; self.log = f'{self.w}/console.{self.boots}.log'
