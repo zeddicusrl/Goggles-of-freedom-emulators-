@@ -23,7 +23,7 @@ On the page that opens, press the download button. Unpack the zip, then start `S
 
 ### Mac versions (new, please try them)
 
-**Not tried on a real person's Mac yet.** So far tested only on Linux. Please tell us what happens, good or bad.
+All six started on GitHub's own Macs (M1, macOS 15 and 26), drew their picture and came back after a pulled battery. Those Macs can't run the fast mode, so **the fast mode, clicking and live video have not been tried on a Mac.** Please tell us what happens, good or bad.
 
 - **Apple chip, macOS 15 or newer:** the goggles' programs run on the Mac's own processor. Naco found that this works: Goggles 2 started in 3 seconds. If it fails, the emulator changes to the slow mode by itself. FPV Goggles V2 and HDZero always use the slow mode.
 - **Before the first start:** [Homebrew](https://brew.sh). The emulator then gets QEMU with it, after asking you.

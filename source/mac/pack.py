@@ -26,7 +26,8 @@ START = '''START
 
 
 WHAT TO EXPECT ON A MAC
-NEW. We have no Mac here, so nobody has tried this version yet. Please tell us what happens, good or bad.
+NEW. It started on GitHub's own Macs (M1, macOS 15 and 26), with its window and a picture, in the slow mode.
+Not tried on a Mac yet: @FASTTOO@clicking, mods and live video. Please tell us what happens, good or bad.
 @SPEED@
 If it stops or looks wrong: copy the text in the Terminal window, and send it with the files
 console.*.log and fast-mode-*.txt (if there is one) from the folder @LOG@
@@ -40,13 +41,13 @@ SLOW = '''- It runs in the slow mode on every Mac, as on Windows and Linux: thes
   chips can't run those themselves.'''
 fast = 'V2' not in title and 'HDZero' not in title; HZ = 'HDZero' in title; files = {'HDZero Goggle': 'goggle', 'HDZero Goggle 2': 'goggle2', 'HDZero BoxPro': 'boxpro'} if HZ else {'': 'ascent' if brand else ''}
 first = 'START HDZero Goggle.command' if HZ else 'START.command'
-start = swap(START, ('@FILE@', first), ('@GB@', '2' if brand else '4'), ('@MB@', '100' if brand else '350' if 'V2' in title else '530'), ('@FROM@', 'Ubuntu' if brand else 'Google and Ubuntu'), ('@SPEED@', FAST if fast else SLOW), ('@LOG@', 'my-goggles' + ('/goggle' if HZ else '/ascent' if brand else '')))
+start = swap(START, ('@FILE@', first), ('@GB@', '2' if brand else '4'), ('@MB@', '100' if brand else '350' if 'V2' in title else '530'), ('@FROM@', 'Ubuntu' if brand else 'Google and Ubuntu'), ('@FASTTOO@', 'the fast mode, ' if fast else ''), ('@SPEED@', FAST if fast else SLOW), ('@LOG@', 'my-goggles' + ('/goggle' if HZ else '/ascent' if brand else '')))
 if HZ: start = start.replace('4. A window', '   There is one START file each for HDZero Goggle, Goggle 2 and BoxPro.\n4. A window')
 def readme(t):
     t = t.replace('\r\n', '\n')
     if brand:
         a, b = t.index('START\n'), t.index('YOUR OWN PICTURE'); keys = t[a:b].split('Later starts take about 10 to 20 seconds.\n')[1]; t = t[:a] + start + '\nBUTTONS\n' + keys + t[b:]
-        t = swap(t, ('The Windows version has not been tried on a real Windows PC yet.', 'The Mac version has not been tried on a Mac yet.'))
+        t = swap(t, ('The Windows version has not been tried on a real Windows PC yet.', 'The Mac version has only been started on GitHub\'s own Macs so far.'))
     else:
         t = re.sub(r'START\n1\. .*?\n\n\n', lambda m: start + '\n\n', t, count=1, flags=re.S); t = swap(t, ('FOR WINDOWS', 'FOR MAC'), ('Ctrl+Alt+G gives', 'Control+Option+G gives')).replace('NOT TRIED ON A REAL WINDOWS PC YET. Please say if something goes wrong.\n', '')
         if 'WHAT TO EXPECT ON A MAC' not in t: sys.exit('README: START not found')
