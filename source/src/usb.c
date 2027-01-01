@@ -23,8 +23,14 @@ static struct { int out, in, want; uint8_t b[65536]; int n, at, due, tag; } L[NL
 static int all(int fd, void *p, size_t n, int wr) { uint8_t *b = p; while (n) { ssize_t k = wr ? write(fd, b, n) : read(fd, b, n); if (k < 0 && (errno == EINTR || errno == EAGAIN)) { struct pollfd f = { fd, wr ? POLLOUT : POLLIN, 0 }; poll(&f, 1, 200); if (f.revents & POLLHUP) return -1; continue; } if (k <= 0) return -1; b += k; n -= (size_t)k; } return 0; }
 static void tell(char kind, int ch, const void *p, int n) { static uint8_t b[4 + 65536]; b[0] = (uint8_t)kind; b[1] = (uint8_t)ch; b[2] = n & 255; b[3] = (uint8_t)(n >> 8); memcpy(b + 4, p, (size_t)n); all(port, b, 4 + (size_t)n, 1); }
 static void shut(int i) { if (L[i].out >= 0) close(L[i].out); if (L[i].in >= 0) close(L[i].in); memset(&L[i], 0, sizeof L[i]); L[i].out = L[i].in = -1; }
+static const char *adb_config(void) {      /* the composition each model's own init.e3t.usb.rc switches to for root ADB */
+    char d[PROP_VALUE_MAX] = ""; __system_property_get("ro.product.device", d);
+    if (!strcmp(d, "e3t_zv900") || !strcmp(d, "e3t_zv901")) return "uvc,bulk,adb";
+    if (!strcmp(d, "e3t_zv300")) return "rndis,mass_storage,bulk,acm,adb";
+    return "acm,adb";
+}
 static void adb_on(void) {        /* as DJI's own command does: the cable "comes out" and back in, with adb */
-    if (fork()) return; __system_property_set("sys.usb.config", "none"); sleep(1); __system_property_set("sys.usb.config", "acm,adb"); _exit(0);
+    const char *cfg = adb_config(); if (fork()) return; __system_property_set("sys.usb.config", "none"); sleep(1); __system_property_set("sys.usb.config", cfg); _exit(0);
 }
 int main(void) {
     int mode_next = 0;

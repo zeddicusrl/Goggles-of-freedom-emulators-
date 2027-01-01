@@ -35,7 +35,7 @@ The emulator's setup downloads the Android 9 system image (FPV Goggles V2: Andro
 - toolya (https://toolya.dev) and natartos by grom-labs, on which Tinkerglass is based
 - [OpenOFDM](https://github.com/OpenOFDM/openofdm), also for the .iqp format and how to read the goggles' log
 - Naco (nacofpv) for facts about Goggles 2
-- [OpenDJI](https://github.com/LAP87/OpenDJI) for facts about the Goggles Integra
+- [OpenDJI](https://github.com/LAP87/OpenDJI) for facts about the Goggles Integra, and LAP87 for the USB modes of the Goggles 2 and N3 and the USB cable test (pull request 10)
 - NeonLightzz for [Tinker V2](https://github.com/neonlightzz/tinkerv2), whose code shows how the FPV Goggles V2 work (none of it is in here)
 - the fpv.wtf team for [WTFOS](https://github.com/fpv-wtf/wtfos) and [dji-moonlight-shim](https://github.com/fpv-wtf/dji-moonlight-shim)
 - the Analog mod, fpvOS, OpenDJI and Open58
