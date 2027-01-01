@@ -1,0 +1,1232 @@
+diff --git a/fpu/softfloat.c b/fpu/softfloat.c
+index bc244a4..ce336d4 100644
+--- a/fpu/softfloat.c
++++ b/fpu/softfloat.c
+@@ -5161,4 +5161,35 @@ static void __attribute__((constructor)) softfloat_init(void)
+     if (ur.s != 0x0020000000000001ULL) {
+         force_soft_fma = true;
+     }
++
++    /*
++     * fmaf() needs its own test: the one in some Windows C libraries
++     * (mingw-w64 with msvcrt) rounds twice.
++     */
++    {
++        /* volatile: with constants the compiler would answer for the library */
++        volatile union_float32 fa, fb, fc;
++        union_float32 fr;
++
++        fa.s = 0xc0017f86;
++        fb.s = 0xc952cb2f;
++        fc.s = 0x41a6a04f;
++        fr.h = fmaf(fa.h, fb.h, fc.h);
++        if (fr.s != 0x49d5436e) {
++            force_soft_fma = true;
++        }
++    }
++    /* The same library passes the test above but still rounds fma() twice. */
++    {
++        volatile union_float64 da, db, dc;
++        union_float64 dr;
++
++        da.s = 0xc3303fe4de4f1c43ULL;
++        db.s = 0xbf54d6880418a99eULL;
++        dc.s = 0x41f39ff2c4a06a73ULL;
++        dr.h = fma(da.h, db.h, dc.h);
++        if (dr.s != 0x42952ea6caf3d47bULL) {
++            force_soft_fma = true;
++        }
++    }
+ }
+diff --git a/target/arm/tcg/fps_host_x86.h b/target/arm/tcg/fps_host_x86.h
+new file mode 100644
+index 0000000..8738e20
+--- /dev/null
++++ b/target/arm/tcg/fps_host_x86.h
+@@ -0,0 +1,94 @@
++/*
++ * Guarded host fast paths for scalar single precision add, sub, mul, fused
++ * multiply-add.  Same rule as vec_host_x86.h: a result is only taken when it
++ * and float_status are certainly what softfloat would give.
++ *
++ * add, sub and mul are plain SSE2, which every x86-64 host has.  Only the
++ * fused one needs FMA, and lives in its own function that is not entered
++ * without it.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#if defined(__x86_64__)
++#include <immintrin.h>
++static bool host_fps, host_fps_fma;
++static void __attribute__((constructor)) host_fps_init(void)
++{
++    __builtin_cpu_init();
++    host_fps = !getenv("QEMU_NO_HOST_FPV");
++    host_fps_fma = host_fps && __builtin_cpu_supports("avx")
++                   && __builtin_cpu_supports("fma");
++}
++#ifdef HOST_FPV_STATS
++/* Not synchronised: only for tests with one thread.  Needs POSIX. */
++#include <sys/mman.h>
++static uint64_t (*fps_n)[2];
++static void __attribute__((constructor)) fps_open(void)
++{
++    int f = open(getenv("HOSTFPS_COUNTS") ?: "/dev/zero", O_RDWR | O_CREAT, 0600);
++    if (ftruncate(f, sizeof(uint64_t) * 8)) {
++        errno = 0;
++    }
++    fps_n = mmap(NULL, sizeof(uint64_t) * 8, PROT_READ | PROT_WRITE, MAP_SHARED, f, 0);
++}
++#define FPS_COUNT(i, ok) (fps_n[i][ok]++)
++#else
++#define FPS_COUNT(i, ok) ((void)0)
++#endif
++/* Guest and host state, checked before the host computes anything. */
++static inline bool fps_mode(const float_status *s)
++{
++    return host_fps && (s->float_exception_flags & float_flag_inexact)
++           && s->float_rounding_mode == float_round_nearest_even
++           && (_mm_getcsr() & 0xffc0) == 0x1f80;
++}
++static inline bool fps_denorm(uint32_t a)
++{
++    return (a & 0x7fffffff) - 1 < 0x007fffff;
++}
++/* larger than the smallest normal number, and finite */
++static inline bool fps_fine(uint32_t r)
++{
++    return (r & 0x7fffffff) - 0x00800001 < 0x7f800000 - 0x00800001;
++}
++#define FPS2(NAME, OP, N)                                                   \
++static inline bool host_##NAME(uint32_t *d, uint32_t a, uint32_t b,         \
++                               const float_status *s)                       \
++{                                                                           \
++    bool ok = likely(fps_mode(s) && !fps_denorm(a) && !fps_denorm(b));      \
++    if (ok) {                                                               \
++        union { uint32_t i; float f; } x = { a }, y = { b }, r;             \
++        r.f = x.f OP y.f;                                                   \
++        *d = r.i;                                                           \
++        ok = likely(fps_fine(r.i));                                         \
++    }                                                                       \
++    FPS_COUNT(N, ok);                                                       \
++    return ok;                                                              \
++}
++FPS2(adds, +, 0)
++FPS2(subs, -, 1)
++FPS2(muls, *, 2)
++static __attribute__((target("avx,fma"), noinline))
++uint32_t host_fma_ss(uint32_t a, uint32_t b, uint32_t c)
++{
++    __m128 r = _mm_fmadd_ss(_mm_castsi128_ps(_mm_cvtsi32_si128(a)),
++                            _mm_castsi128_ps(_mm_cvtsi32_si128(b)),
++                            _mm_castsi128_ps(_mm_cvtsi32_si128(c)));
++    return _mm_cvtsi128_si32(_mm_castps_si128(r));
++}
++static inline bool host_muladds(uint32_t *d, uint32_t a, uint32_t b,
++                                uint32_t c, const float_status *s)
++{
++    bool ok = likely(host_fps_fma && fps_mode(s) && !fps_denorm(a)
++                     && !fps_denorm(b) && !fps_denorm(c));
++    if (ok) {
++        *d = host_fma_ss(a, b, c);
++        ok = likely(fps_fine(*d));
++    }
++    FPS_COUNT(3, ok);
++    return ok;
++}
++#define HAVE_HOST_FPS 1
++#else
++#define HAVE_HOST_FPS 0
++#endif
+diff --git a/target/arm/tcg/translate-a64.c b/target/arm/tcg/translate-a64.c
+index d2167d1..058eb2f 100644
+--- a/target/arm/tcg/translate-a64.c
++++ b/target/arm/tcg/translate-a64.c
+@@ -10346,7 +10346,45 @@ static const ENVScalar1 f_scalar_sqabs = {
+     gen_helper_neon_qabs_s64,
+ };
+ TRANS(SQABS_s, do_env_scalar1, a, &f_scalar_sqabs)
+-TRANS(SQABS_v, do_env_vector1, a, &f_scalar_sqabs)
++
++static void gen_sqabs_vec(unsigned vece, TCGv_vec t, TCGv_vec qc,
++                          TCGv_vec a, TCGv_vec b)
++{
++    TCGv_vec z = tcg_constant_vec_matching(t, vece, 0);
++    TCGv_vec wrap = tcg_temp_new_vec_matching(t);
++    TCGv_vec sat = tcg_temp_new_vec_matching(t);
++
++    tcg_gen_sub_vec(vece, wrap, z, a);
++    tcg_gen_sssub_vec(vece, sat, z, a);
++    /* only the most negative number negates differently with saturation */
++    tcg_gen_xor_vec(vece, wrap, wrap, sat);
++    tcg_gen_or_vec(vece, qc, qc, wrap);
++    tcg_gen_smax_vec(vece, t, sat, a);
++}
++
++static bool trans_SQABS_v(DisasContext *s, arg_qrr_e *a)
++{
++    static const TCGOpcode vecop_list[] = {
++        INDEX_op_sssub_vec, INDEX_op_smax_vec, INDEX_op_sub_vec, 0
++    };
++    const GVecGen4 op = {
++        .fniv = gen_sqabs_vec,
++        .opt_opc = vecop_list,
++        .write_aofs = true,
++        .vece = a->esz,
++    };
++
++    if (a->esz == MO_64
++        || !tcg_can_emit_vecop_list(vecop_list, a->q ? TCG_TYPE_V128 : TCG_TYPE_V64, a->esz)) {
++        return do_env_vector1(s, a, &f_scalar_sqabs);
++    }
++    if (fp_access_check(s)) {
++        tcg_gen_gvec_4(vec_full_reg_offset(s, a->rd), offsetof(CPUARMState, vfp.qc),
++                       vec_full_reg_offset(s, a->rn), vec_full_reg_offset(s, a->rn),
++                       a->q ? 16 : 8, vec_full_reg_size(s), &op);
++    }
++    return true;
++}
+ 
+ static const ENVScalar1 f_scalar_sqneg = {
+     { gen_helper_neon_qneg_s8,
+diff --git a/target/arm/tcg/vec_helper.c b/target/arm/tcg/vec_helper.c
+index 8dd840e..66a9528 100644
+--- a/target/arm/tcg/vec_helper.c
++++ b/target/arm/tcg/vec_helper.c
+@@ -26,6 +26,7 @@
+ #include "qemu/int128.h"
+ #include "crypto/clmul.h"
+ #include "vec_internal.h"
++#include "vec_host_x86.h"
+ 
+ /*
+  * Data for expanding active predicate bits to bytes, for byte elements.
+@@ -1303,9 +1304,29 @@ DO_2OP(gvec_sitos, HELPER(vfp_sitos), int32_t)
+ DO_2OP(gvec_uitos, HELPER(vfp_uitos), uint32_t)
+ DO_2OP(gvec_tosizs, HELPER(vfp_tosizs), float32)
+ DO_2OP(gvec_touizs, HELPER(vfp_touizs), float32)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_sstoh_soft)(void *vd, void *vn, float_status *, uint32_t);
++DO_2OP(gvec_sstoh_soft, int16_to_float16, int16_t)
++void HELPER(gvec_sstoh)(void *vd, void *vn, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_s16toh(vd, vn, 0, stat, desc),
++                 HELPER(gvec_sstoh_soft)(vd, vn, stat, desc));
++}
++#else
+ DO_2OP(gvec_sstoh, int16_to_float16, int16_t)
++#endif
+ DO_2OP(gvec_ustoh, uint16_to_float16, uint16_t)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_tosszh_soft)(void *vd, void *vn, float_status *, uint32_t);
++DO_2OP(gvec_tosszh_soft, vfp_tosszh, float16)
++void HELPER(gvec_tosszh)(void *vd, void *vn, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_htos16(vd, vn, float_round_to_zero, stat, desc),
++                 HELPER(gvec_tosszh_soft)(vd, vn, stat, desc));
++}
++#else
+ DO_2OP(gvec_tosszh, vfp_tosszh, float16)
++#endif
+ DO_2OP(gvec_touszh, vfp_touszh, float16)
+ 
+ #define WRAP_CMP0_FWD(FN, CMPOP, TYPE)                          \
+@@ -1457,20 +1478,86 @@ static float32 float32_rsqrts_nf(float32 op1, float32 op2, float_status *stat)
+ }
+ 
+ DO_3OP(gvec_fadd_b16, bfloat16_add, float16)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fadd_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fadd_h_soft, float16_add, float16)
++void HELPER(gvec_fadd_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fadd_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fadd_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fadd_h, float16_add, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fadd_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fadd_s_soft, float32_add, float32)
++void HELPER(gvec_fadd_s)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fadd_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fadd_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fadd_s, float32_add, float32)
++#endif
+ DO_3OP(gvec_fadd_d, float64_add, float64)
+ DO_3OP(gvec_bfadd, bfloat16_add, bfloat16)
+ 
+ DO_3OP(gvec_fsub_b16, bfloat16_sub, float16)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fsub_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fsub_h_soft, float16_sub, float16)
++void HELPER(gvec_fsub_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fsub_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fsub_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fsub_h, float16_sub, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fsub_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fsub_s_soft, float32_sub, float32)
++void HELPER(gvec_fsub_s)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fsub_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fsub_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fsub_s, float32_sub, float32)
++#endif
+ DO_3OP(gvec_fsub_d, float64_sub, float64)
+ DO_3OP(gvec_bfsub, bfloat16_sub, bfloat16)
+ 
+ DO_3OP(gvec_fmul_b16, bfloat16_mul, float16)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmul_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmul_h_soft, float16_mul, float16)
++void HELPER(gvec_fmul_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmul_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmul_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmul_h, float16_mul, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmul_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmul_s_soft, float32_mul, float32)
++void HELPER(gvec_fmul_s)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmul_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmul_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmul_s, float32_mul, float32)
++#endif
+ DO_3OP(gvec_fmul_d, float64_mul, float64)
+ 
+ DO_3OP(gvec_ftsmul_h, float16_ftsmul, float16)
+@@ -1505,20 +1592,104 @@ DO_3OP(gvec_facgt_h, float16_acgt, float16)
+ DO_3OP(gvec_facgt_s, float32_acgt, float32)
+ DO_3OP(gvec_facgt_d, float64_acgt, float64)
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmax_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmax_h_soft, float16_max, float16)
++void HELPER(gvec_fmax_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmax_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmax_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmax_h, float16_max, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmax_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmax_s_soft, float32_max, float32)
++void HELPER(gvec_fmax_s)(void *vd, void *vn, void *vm, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmax_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmax_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmax_s, float32_max, float32)
++#endif
+ DO_3OP(gvec_fmax_d, float64_max, float64)
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmin_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmin_h_soft, float16_min, float16)
++void HELPER(gvec_fmin_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmin_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmin_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmin_h, float16_min, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmin_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmin_s_soft, float32_min, float32)
++void HELPER(gvec_fmin_s)(void *vd, void *vn, void *vm, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmin_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmin_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmin_s, float32_min, float32)
++#endif
+ DO_3OP(gvec_fmin_d, float64_min, float64)
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmaxnum_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmaxnum_h_soft, float16_maxnum, float16)
++void HELPER(gvec_fmaxnum_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmax_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmaxnum_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmaxnum_h, float16_maxnum, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmaxnum_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fmaxnum_s_soft, float32_maxnum, float32)
++void HELPER(gvec_fmaxnum_s)(void *vd, void *vn, void *vm, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmax_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmaxnum_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fmaxnum_s, float32_maxnum, float32)
++#endif
+ DO_3OP(gvec_fmaxnum_d, float64_maxnum, float64)
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fminnum_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fminnum_h_soft, float16_minnum, float16)
++void HELPER(gvec_fminnum_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmin_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fminnum_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fminnum_h, float16_minnum, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fminnum_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP(gvec_fminnum_s_soft, float32_minnum, float32)
++void HELPER(gvec_fminnum_s)(void *vd, void *vn, void *vm, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmin_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fminnum_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP(gvec_fminnum_s, float32_minnum, float32)
++#endif
+ DO_3OP(gvec_fminnum_d, float64_minnum, float64)
+ 
+ DO_3OP(gvec_recps_nf_h, float16_recps_nf, float16)
+@@ -1643,13 +1814,57 @@ DO_MULADD(gvec_fmla_nf_s, float32_muladd_nf, float32)
+ DO_MULADD(gvec_fmls_nf_h, float16_mulsub_nf, float16)
+ DO_MULADD(gvec_fmls_nf_s, float32_mulsub_nf, float32)
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_vfma_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_MULADD(gvec_vfma_h_soft, float16_muladd_f, float16)
++void HELPER(gvec_vfma_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmla_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_vfma_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_MULADD(gvec_vfma_h, float16_muladd_f, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_vfma_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_MULADD(gvec_vfma_s_soft, float32_muladd_f, float32)
++void HELPER(gvec_vfma_s)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmla_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_vfma_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_MULADD(gvec_vfma_s, float32_muladd_f, float32)
++#endif
+ DO_MULADD(gvec_vfma_d, float64_muladd_f, float64)
+ DO_MULADD(gvec_bfmla, bfloat16_muladd_f, bfloat16)
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_vfms_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_MULADD(gvec_vfms_h_soft, float16_mulsub_f, float16)
++void HELPER(gvec_vfms_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmls_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_vfms_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_MULADD(gvec_vfms_h, float16_mulsub_f, float16)
++#endif
++#if HAVE_HOST_FPV
++static void HELPER(gvec_vfms_s_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_MULADD(gvec_vfms_s_soft, float32_mulsub_f, float32)
++void HELPER(gvec_vfms_s)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmls_s(vd, vn, vm, stat, desc),
++                 HELPER(gvec_vfms_s_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_MULADD(gvec_vfms_s, float32_mulsub_f, float32)
++#endif
+ DO_MULADD(gvec_vfms_d, float64_mulsub_f, float64)
+ DO_MULADD(gvec_bfmls, bfloat16_mulsub_f, bfloat16)
+ 
+@@ -1715,7 +1930,18 @@ DO_MLA_IDX(gvec_mls_idx_d, uint64_t, -, H8)
+ #define nop(N, M, S) (M)
+ 
+ DO_FMUL_IDX(gvec_fmul_idx_b16, nop, bfloat16_mul, float16, H2)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmul_idx_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_FMUL_IDX(gvec_fmul_idx_h_soft, nop, float16_mul, float16, H2)
++void HELPER(gvec_fmul_idx_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmul_idx_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_fmul_idx_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_FMUL_IDX(gvec_fmul_idx_h, nop, float16_mul, float16, H2)
++#endif
+ DO_FMUL_IDX(gvec_fmul_idx_s, nop, float32_mul, float32, H4)
+ DO_FMUL_IDX(gvec_fmul_idx_d, nop, float64_mul, float64, H8)
+ 
+@@ -1748,12 +1974,34 @@ void HELPER(NAME)(void *vd, void *vn, void *vm, void *va,                  \
+     clear_tail(d, oprsz, simd_maxsz(desc));                                \
+ }
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmla_idx_h_soft)(void *vd, void *vn, void *vm, void *va, float_status *, uint32_t);
++DO_FMLA_IDX(gvec_fmla_idx_h_soft, float16, H2, 0, 0)
++void HELPER(gvec_fmla_idx_h)(void *vd, void *vn, void *vm, void *va,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmla_idx_h(vd, vn, vm, va, stat, desc),
++                 HELPER(gvec_fmla_idx_h_soft)(vd, vn, vm, va, stat, desc));
++}
++#else
+ DO_FMLA_IDX(gvec_fmla_idx_h, float16, H2, 0, 0)
++#endif
+ DO_FMLA_IDX(gvec_fmla_idx_s, float32, H4, 0, 0)
+ DO_FMLA_IDX(gvec_fmla_idx_d, float64, H8, 0, 0)
+ DO_FMLA_IDX(gvec_bfmla_idx, bfloat16, H2, 0, 0)
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_fmls_idx_h_soft)(void *vd, void *vn, void *vm, void *va, float_status *, uint32_t);
++DO_FMLA_IDX(gvec_fmls_idx_h_soft, float16, H2, INT16_MIN, 0)
++void HELPER(gvec_fmls_idx_h)(void *vd, void *vn, void *vm, void *va,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_fmls_idx_h(vd, vn, vm, va, stat, desc),
++                 HELPER(gvec_fmls_idx_h_soft)(vd, vn, vm, va, stat, desc));
++}
++#else
+ DO_FMLA_IDX(gvec_fmls_idx_h, float16, H2, INT16_MIN, 0)
++#endif
+ DO_FMLA_IDX(gvec_fmls_idx_s, float32, H4, INT32_MIN, 0)
+ DO_FMLA_IDX(gvec_fmls_idx_d, float64, H8, INT64_MIN, 0)
+ DO_FMLA_IDX(gvec_bfmls_idx, bfloat16, H2, INT16_MIN, 0)
+@@ -2519,7 +2767,18 @@ DO_ABA(gvec_uaba_d, uint64_t)
+ 
+ #undef DO_ABA
+ 
++#if HAVE_HOST_FPV
++static void HELPER(gvec_faddp_h_soft)(void *vd, void *vn, void *vm, float_status *, uint32_t);
++DO_3OP_PAIR(gvec_faddp_h_soft, float16_add, float16, H2)
++void HELPER(gvec_faddp_h)(void *vd, void *vn, void *vm,
++                    float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_faddp_h(vd, vn, vm, stat, desc),
++                 HELPER(gvec_faddp_h_soft)(vd, vn, vm, stat, desc));
++}
++#else
+ DO_3OP_PAIR(gvec_faddp_h, float16_add, float16, H2)
++#endif
+ DO_3OP_PAIR(gvec_faddp_s, float32_add, float32, H4)
+ DO_3OP_PAIR(gvec_faddp_d, float64_add, float64, )
+ 
+@@ -2600,14 +2859,34 @@ DO_VCVT_FIXED(gvec_vcvt_sd, HELPER(vfp_sqtod), uint64_t)
+ DO_VCVT_FIXED(gvec_vcvt_ud, HELPER(vfp_uqtod), uint64_t)
+ DO_VCVT_FIXED(gvec_vcvt_sf, HELPER(vfp_sltos), uint32_t)
+ DO_VCVT_FIXED(gvec_vcvt_uf, HELPER(vfp_ultos), uint32_t)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_vcvt_sh_soft)(void *vd, void *vn, float_status *, uint32_t);
++DO_VCVT_FIXED(gvec_vcvt_sh_soft, HELPER(vfp_shtoh), uint16_t)
++void HELPER(gvec_vcvt_sh)(void *vd, void *vn, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_s16toh(vd, vn, simd_data(desc), stat, desc),
++                 HELPER(gvec_vcvt_sh_soft)(vd, vn, stat, desc));
++}
++#else
+ DO_VCVT_FIXED(gvec_vcvt_sh, HELPER(vfp_shtoh), uint16_t)
++#endif
+ DO_VCVT_FIXED(gvec_vcvt_uh, HELPER(vfp_uhtoh), uint16_t)
+ 
+ DO_VCVT_FIXED(gvec_vcvt_rz_ds, HELPER(vfp_tosqd_round_to_zero), uint64_t)
+ DO_VCVT_FIXED(gvec_vcvt_rz_du, HELPER(vfp_touqd_round_to_zero), uint64_t)
+ DO_VCVT_FIXED(gvec_vcvt_rz_fs, HELPER(vfp_tosls_round_to_zero), uint32_t)
+ DO_VCVT_FIXED(gvec_vcvt_rz_fu, HELPER(vfp_touls_round_to_zero), uint32_t)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_vcvt_rz_hs_soft)(void *vd, void *vn, float_status *, uint32_t);
++DO_VCVT_FIXED(gvec_vcvt_rz_hs_soft, HELPER(vfp_toshh_round_to_zero), uint16_t)
++void HELPER(gvec_vcvt_rz_hs)(void *vd, void *vn, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(simd_data(desc) == 0 && host_htos16(vd, vn, float_round_to_zero, stat, desc),
++                 HELPER(gvec_vcvt_rz_hs_soft)(vd, vn, stat, desc));
++}
++#else
+ DO_VCVT_FIXED(gvec_vcvt_rz_hs, HELPER(vfp_toshh_round_to_zero), uint16_t)
++#endif
+ DO_VCVT_FIXED(gvec_vcvt_rz_hu, HELPER(vfp_touhh_round_to_zero), uint16_t)
+ 
+ #undef DO_VCVT_FIXED
+@@ -2631,7 +2910,17 @@ DO_VCVT_RMODE(gvec_vcvt_rm_sd, HELPER(vfp_tosqd), uint64_t)
+ DO_VCVT_RMODE(gvec_vcvt_rm_ud, HELPER(vfp_touqd), uint64_t)
+ DO_VCVT_RMODE(gvec_vcvt_rm_ss, HELPER(vfp_tosls), uint32_t)
+ DO_VCVT_RMODE(gvec_vcvt_rm_us, HELPER(vfp_touls), uint32_t)
++#if HAVE_HOST_FPV
++static void HELPER(gvec_vcvt_rm_sh_soft)(void *vd, void *vn, float_status *, uint32_t);
++DO_VCVT_RMODE(gvec_vcvt_rm_sh_soft, HELPER(vfp_toshh), uint16_t)
++void HELPER(gvec_vcvt_rm_sh)(void *vd, void *vn, float_status *stat, uint32_t desc)
++{
++    HOST_FPV_TRY(host_htos16(vd, vn, simd_data(desc), stat, desc),
++                 HELPER(gvec_vcvt_rm_sh_soft)(vd, vn, stat, desc));
++}
++#else
+ DO_VCVT_RMODE(gvec_vcvt_rm_sh, HELPER(vfp_toshh), uint16_t)
++#endif
+ DO_VCVT_RMODE(gvec_vcvt_rm_uh, HELPER(vfp_touhh), uint16_t)
+ 
+ #undef DO_VCVT_RMODE
+diff --git a/target/arm/tcg/vec_host_x86.h b/target/arm/tcg/vec_host_x86.h
+new file mode 100644
+index 0000000..4666e11
+--- /dev/null
++++ b/target/arm/tcg/vec_host_x86.h
+@@ -0,0 +1,533 @@
++/*
++ * Guarded host-vector fast paths for AdvSIMD floating point helpers.
++ *
++ * Every function either stores exactly what the softfloat loop would have
++ * stored and leaves float_status as the loop would have left it, or returns
++ * false having written nothing, so that the caller runs the original loop.
++ *
++ * Accepted only when: round to nearest even, no NaN or infinity result, no
++ * overflow, and every status flag that the operation might have to raise
++ * (inexact; underflow with a tiny result; denormal used with a denormal
++ * input) is already set.  Flags are sticky, so softfloat runs until each has
++ * been raised once.  Flush to zero modes only matter to denormal inputs and
++ * tiny results, which are then sent back.
++ *
++ * Half precision through single precision:
++ *   add, sub, mul: rounding twice (24 bits, then 11) equals rounding once.
++ *   fused multiply-add: not always.  Rounding again is only wrong if the
++ *   single precision result is exactly halfway between two halves and was
++ *   itself rounded, so such results are sent back.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#ifndef TARGET_ARM_VEC_HOST_X86_H
++#define TARGET_ARM_VEC_HOST_X86_H
++
++#if defined(__x86_64__) && !defined(CONFIG_NO_HOST_FP16)
++#include <immintrin.h>
++#define HAVE_HOST_FPV 1
++#define HFP __attribute__((target("avx2,fma,f16c")))
++#define QEMU_NOINLINE_HOST __attribute__((noinline))
++
++static bool host_fpv;
++static void __attribute__((constructor)) host_fpv_init(void)
++{
++    __builtin_cpu_init();
++    host_fpv = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")
++               && __builtin_cpu_supports("f16c")
++               && !getenv("QEMU_NO_HOST_FPV");
++}
++
++/*
++ * The host must round to nearest even, with denormals on and exceptions
++ * masked, in the thread that runs this helper.  The sticky flags (bits 0-5)
++ * don't matter.  Nothing in QEMU changes this, but a library called from the
++ * same thread could.
++ */
++static inline bool host_csr_ok(void)
++{
++    return likely((_mm_getcsr() & 0xffc0) == 0x1f80);
++}
++/* Baseline code: decides before any AVX, FMA or F16C instruction can run. */
++#define HOST_FPV_READY() (likely(host_fpv) && host_csr_ok())
++
++enum { HS_OK, HS_MODE, HS_DENORM, HS_RANGE, HS_MID, HS_N };
++#define HS_OPS(X) X(fadd_h) X(fsub_h) X(fmul_h) X(fmulx_h) X(fmla_h) X(fmls_h) \
++    X(fmlax_h) X(fmlsx_h) X(faddp_h) X(minmax_h) X(cvt_h) X(minmax_s) X(fadd_s) X(fsub_s) X(fmul_s) \
++    X(fmla_s) X(fmls_s)
++#define X(n) HO_##n,
++enum { HS_OPS(X) HO_N };
++#undef X
++#ifdef HOST_FPV_STATS
++#include <sys/mman.h>
++static const char *const hs_names[] = { "ok", "mode", "denorm", "range", "mid" };
++#define X(n) #n,
++static const char *const ho_names[] = { HS_OPS(X) };
++#undef X
++static uint64_t (*hs)[HS_N];
++static void __attribute__((constructor)) hs_open(void)
++{
++    /* counters live in a file, because the emulator may leave without cleaning up */
++    int f = open(getenv("HOSTFPV_COUNTS") ?: "/dev/zero", O_RDWR | O_CREAT, 0600);
++    if (ftruncate(f, sizeof(uint64_t) * HO_N * HS_N)) {
++        errno = 0;
++    }
++    hs = mmap(NULL, sizeof(uint64_t) * HO_N * HS_N, PROT_READ | PROT_WRITE, MAP_SHARED, f, 0);
++    (void)hs_names; (void)ho_names;
++}
++#define HSTAT(op, why) ((void)(hs[op][why]++))
++#else
++#define HSTAT(op, why) ((void)0)
++#endif
++#define HREJ(op, why) do { HSTAT(op, why); return false; } while (0)
++
++#ifdef HOST_FPV_CHECK
++/* Testing only: also run softfloat every time and stop at any difference. */
++static uint64_t host_csr_odd;
++static inline bool host_same_status(const float_status *a, const float_status *b)
++{
++    /* the only fields an operation may change are the flags; the controls must stay */
++    return a->float_exception_flags == b->float_exception_flags
++           && a->float_rounding_mode == b->float_rounding_mode
++           && a->flush_to_zero == b->flush_to_zero
++           && a->flush_inputs_to_zero == b->flush_inputs_to_zero
++           && a->default_nan_mode == b->default_nan_mode;
++}
++static inline void host_csr_note(void)
++{
++    if (!host_csr_ok() && !qatomic_fetch_inc(&host_csr_odd)) {
++        fprintf(stderr, "HOSTFPV odd host mode %x\n", _mm_getcsr());
++    }
++}
++#define HOST_FPV_TRY(HOST, SOFT) do {                                       \
++        uint8_t old[256], fast[256];                                        \
++        const size_t all = simd_maxsz(desc);                                \
++        float_status s0 = *stat, s1;                                        \
++        g_assert(all <= sizeof(old));                                       \
++        host_csr_note();                                                    \
++        memcpy(old, vd, all);                                               \
++        if (HOST_FPV_READY() && (HOST)) {                                   \
++            s1 = *stat;                                                     \
++            memcpy(fast, vd, all);                                          \
++            memcpy(vd, old, all);                                           \
++            *stat = s0;                                                     \
++            SOFT;                                                           \
++            if (memcmp(fast, vd, all) || !host_same_status(&s1, stat)) {    \
++                fprintf(stderr, "HOSTFPV DIFFERENT in %s\n", __func__);     \
++                abort();                                                    \
++            }                                                               \
++        } else {                                                            \
++            SOFT;                                                           \
++        }                                                                   \
++    } while (0)
++#else
++#define HOST_FPV_TRY(HOST, SOFT) do {                                       \
++        if (!HOST_FPV_READY() || !likely(HOST)) {                           \
++            SOFT;                                                           \
++        }                                                                   \
++    } while (0)
++#endif
++
++static inline bool host_fpv_ok(const float_status *s, uint32_t desc)
++{
++    return likely(host_fpv && simd_oprsz(desc) <= 16
++                  && (s->float_exception_flags & float_flag_inexact)
++                  && s->float_rounding_mode == float_round_nearest_even);
++}
++
++/*
++ * Denormal inputs are exact in single precision.  Only their status flag
++ * matters: once it is set, there is nothing left to record.
++ */
++static inline bool h_denorm_ok(const float_status *s)
++{
++    return (s->float_exception_flags & float_flag_input_denormal_used)
++           && !s->flush_inputs_to_zero;
++}
++
++/* The same for tiny results and the underflow flag. */
++static inline bool h_tiny_ok(const float_status *s)
++{
++    return (s->float_exception_flags & float_flag_underflow) && !s->flush_to_zero;
++}
++
++static inline HFP __m128i hv_load(const void *p, uint32_t desc)
++{
++    return simd_oprsz(desc) == 16 ? _mm_loadu_si128(p) : _mm_loadl_epi64(p);
++}
++
++static inline HFP void hv_store(void *d, __m128i v, uint32_t desc)
++{
++    if (simd_oprsz(desc) == 16) {
++        _mm_storeu_si128(d, v);
++    } else {
++        _mm_storel_epi64(d, v);
++    }
++    clear_tail(d, simd_oprsz(desc), simd_maxsz(desc));
++}
++
++/* Lanes holding a half precision denormal. */
++static inline HFP __m128i h_denorm(__m128i v)
++{
++    __m128i t = _mm_and_si128(v, _mm_set1_epi16(0x7fff));
++    return _mm_and_si128(_mm_cmpgt_epi16(t, _mm_setzero_si128()),
++                         _mm_cmpgt_epi16(_mm_set1_epi16(0x0400), t));
++}
++
++static inline HFP bool hv_any(__m128i v)
++{
++    return !_mm_testz_si128(v, v);
++}
++
++/*
++ * A half result, computed in single precision, that needs softfloat.
++ * Tiny sums and products are exact in single precision, so that they are
++ * still rounded only once.
++ */
++static inline HFP bool h_range_bad(__m256 r, bool tiny_ok)
++{
++    __m256 a = _mm256_and_ps(r, _mm256_castsi256_ps(_mm256_set1_epi32(0x7fffffff)));
++    __m256 big = _mm256_cmp_ps(a, _mm256_set1_ps(65520.0f), _CMP_NLT_UQ);
++    __m256 tiny = _mm256_and_ps(_mm256_cmp_ps(a, _mm256_set1_ps(0x1p-14f), _CMP_LE_OQ),
++                                _mm256_cmp_ps(a, _mm256_setzero_ps(), _CMP_NEQ_OQ));
++    if (tiny_ok) {
++        tiny = _mm256_setzero_ps();
++    }
++    return _mm256_movemask_ps(_mm256_or_ps(big, tiny)) != 0;
++}
++
++/*
++ * Fused result r = p + z, with p = +-x * y exact in single precision.
++ * Lanes where rounding r once more could differ from rounding the exact sum
++ * once: r is halfway between two halves (or tiny, where the halfway points
++ * are elsewhere) and r itself was already rounded.  The rounding error of a
++ * sum is found exactly with Knuth's two-sum.
++ */
++static inline HFP bool h_mid_bad(__m256 r, __m256 p, __m256 z)
++{
++    __m256i low = _mm256_and_si256(_mm256_castps_si256(r), _mm256_set1_epi32(0x1fff));
++    __m256 a = _mm256_and_ps(r, _mm256_castsi256_ps(_mm256_set1_epi32(0x7fffffff)));
++    __m256 sus = _mm256_or_ps(_mm256_castsi256_ps(_mm256_cmpeq_epi32(low, _mm256_set1_epi32(0x1000))),
++                              _mm256_cmp_ps(a, _mm256_set1_ps(0x1p-14f), _CMP_LE_OQ));
++    if (likely(_mm256_testz_ps(sus, sus))) {
++        return false;
++    }
++    __m256 s = _mm256_add_ps(p, z), v = _mm256_sub_ps(s, p);
++    __m256 e = _mm256_add_ps(_mm256_sub_ps(p, _mm256_sub_ps(s, v)), _mm256_sub_ps(z, v));
++    __m256 bad = _mm256_and_ps(sus, _mm256_cmp_ps(e, _mm256_setzero_ps(), _CMP_NEQ_UQ));
++    return !_mm256_testz_ps(bad, bad);
++}
++
++#define HOST_BIN_H(NAME, OP, INTRIN, LOADM)                                 \
++static HFP QEMU_NOINLINE_HOST bool host_##NAME(void *vd, void *vn, void *vm,                   \
++                            const float_status *s, uint32_t desc)           \
++{                                                                           \
++    if (!host_fpv_ok(s, desc)) {                                            \
++        HREJ(OP, HS_MODE);                                                  \
++    }                                                                       \
++    __m128i n = hv_load(vn, desc), m = LOADM;                               \
++    if (unlikely(hv_any(_mm_or_si128(h_denorm(n), h_denorm(m))) && !h_denorm_ok(s))) {                   \
++        HREJ(OP, HS_DENORM);                                                \
++    }                                                                       \
++    __m256 r = INTRIN(_mm256_cvtph_ps(n), _mm256_cvtph_ps(m));              \
++    if (unlikely(h_range_bad(r, h_tiny_ok(s)))) {                                                   \
++        HREJ(OP, HS_RANGE);                                                 \
++    }                                                                       \
++    hv_store(vd, _mm256_cvtps_ph(r, _MM_FROUND_TO_NEAREST_INT), desc);      \
++    HSTAT(OP, HS_OK);                                                       \
++    return true;                                                            \
++}
++
++/* The indexed element is repeated only in the lanes that exist. */
++static inline HFP __m128i h_elem(void *vm, uint32_t desc)
++{
++    __m128i m = _mm_set1_epi16(((uint16_t *)vm)[simd_data(desc)]);
++    return simd_oprsz(desc) == 16 ? m : _mm_move_epi64(m);
++}
++
++HOST_BIN_H(fadd_h, HO_fadd_h, _mm256_add_ps, hv_load(vm, desc))
++HOST_BIN_H(fsub_h, HO_fsub_h, _mm256_sub_ps, hv_load(vm, desc))
++HOST_BIN_H(fmul_h, HO_fmul_h, _mm256_mul_ps, hv_load(vm, desc))
++HOST_BIN_H(fmul_idx_h, HO_fmulx_h, _mm256_mul_ps, h_elem(vm, desc))
++
++static HFP QEMU_NOINLINE_HOST bool host_faddp_h(void *vd, void *vn, void *vm,
++                             const float_status *s, uint32_t desc)
++{
++    if (!host_fpv_ok(s, desc)) {
++        HREJ(HO_faddp_h, HS_MODE);
++    }
++    __m128i n = hv_load(vn, desc), m = hv_load(vm, desc), e, o;
++    const __m128i sh = _mm_setr_epi8(0, 1, 4, 5, 8, 9, 12, 13, 2, 3, 6, 7, 10, 11, 14, 15);
++    if (unlikely(hv_any(_mm_or_si128(h_denorm(n), h_denorm(m))) && !h_denorm_ok(s))) {
++        HREJ(HO_faddp_h, HS_DENORM);
++    }
++    if (simd_oprsz(desc) == 8) {
++        n = _mm_unpacklo_epi64(n, m);
++        n = _mm_shuffle_epi8(n, sh);
++        e = _mm_move_epi64(n);
++        o = _mm_srli_si128(n, 8);
++    } else {
++        n = _mm_shuffle_epi8(n, sh);
++        m = _mm_shuffle_epi8(m, sh);
++        e = _mm_unpacklo_epi64(n, m);
++        o = _mm_unpackhi_epi64(n, m);
++    }
++    __m256 r = _mm256_add_ps(_mm256_cvtph_ps(e), _mm256_cvtph_ps(o));
++    if (unlikely(h_range_bad(r, h_tiny_ok(s)))) {
++        HREJ(HO_faddp_h, HS_RANGE);
++    }
++    hv_store(vd, _mm256_cvtps_ph(r, _MM_FROUND_TO_NEAREST_INT), desc);
++    HSTAT(HO_faddp_h, HS_OK);
++    return true;
++}
++
++/* d = a + (n ^ neg) * m, fused */
++static inline HFP bool host_fma_h(void *vd, void *va, void *vn, __m128i m, int neg,
++                                  const float_status *s, uint32_t desc, int op)
++{
++    if (!host_fpv_ok(s, desc)) {
++        HREJ(op, HS_MODE);
++    }
++    __m128i n = hv_load(vn, desc), a = hv_load(va, desc);
++    if (unlikely(hv_any(_mm_or_si128(_mm_or_si128(h_denorm(n), h_denorm(m)), h_denorm(a))) && !h_denorm_ok(s))) {
++        HREJ(op, HS_DENORM);
++    }
++    __m256 x = _mm256_cvtph_ps(n), y = _mm256_cvtph_ps(m), z = _mm256_cvtph_ps(a);
++    __m256 r = neg ? _mm256_fnmadd_ps(x, y, z) : _mm256_fmadd_ps(x, y, z);
++    if (unlikely(h_range_bad(r, h_tiny_ok(s)))) {
++        HREJ(op, HS_RANGE);
++    }
++    if (unlikely(h_mid_bad(r, neg ? _mm256_mul_ps(_mm256_xor_ps(x, _mm256_set1_ps(-0.0f)), y)
++                                  : _mm256_mul_ps(x, y), z))) {
++        HREJ(op, HS_MID);
++    }
++    hv_store(vd, _mm256_cvtps_ph(r, _MM_FROUND_TO_NEAREST_INT), desc);
++    HSTAT(op, HS_OK);
++    return true;
++}
++
++static HFP QEMU_NOINLINE_HOST bool host_fmla_h(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_fma_h(vd, vd, vn, hv_load(vm, desc), 0, s, desc, HO_fmla_h);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmls_h(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_fma_h(vd, vd, vn, hv_load(vm, desc), 1, s, desc, HO_fmls_h);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmla_idx_h(void *vd, void *vn, void *vm, void *va,
++                                const float_status *s, uint32_t desc)
++{
++    return host_fma_h(vd, va, vn, h_elem(vm, desc), 0, s, desc, HO_fmlax_h);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmls_idx_h(void *vd, void *vn, void *vm, void *va,
++                                const float_status *s, uint32_t desc)
++{
++    return host_fma_h(vd, va, vn, h_elem(vm, desc), 1, s, desc, HO_fmlsx_h);
++}
++
++/* Minimum and maximum never round: compare the numbers as integers. */
++static inline HFP bool host_minmax_h(void *vd, void *vn, void *vm, bool max,
++                                     const float_status *s, uint32_t desc)
++{
++    if (!host_fpv || simd_oprsz(desc) > 16 ) {
++        HREJ(HO_minmax_h, HS_MODE);
++    }
++    __m128i n = hv_load(vn, desc), m = hv_load(vm, desc);
++    const __m128i mag = _mm_set1_epi16(0x7fff), inf = _mm_set1_epi16(0x7c00);
++    if (unlikely(hv_any(_mm_or_si128(h_denorm(n), h_denorm(m))) && !h_denorm_ok(s))) {
++        HREJ(HO_minmax_h, HS_DENORM);
++    }
++    if (hv_any(_mm_or_si128(_mm_cmpgt_epi16(_mm_and_si128(n, mag), inf),
++                            _mm_cmpgt_epi16(_mm_and_si128(m, mag), inf)))) {
++        HREJ(HO_minmax_h, HS_RANGE);
++    }
++#define KEY(v) _mm_xor_si128(v, _mm_and_si128(_mm_srai_epi16(v, 15), mag))
++    __m128i a = KEY(n), b = KEY(m), r = max ? _mm_max_epi16(a, b) : _mm_min_epi16(a, b);
++    hv_store(vd, KEY(r), desc);
++#undef KEY
++    HSTAT(HO_minmax_h, HS_OK);
++    return true;
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmin_h(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_minmax_h(vd, vn, vm, false, s, desc);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmax_h(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_minmax_h(vd, vn, vm, true, s, desc);
++}
++
++/* Single precision: the host computes it directly. */
++static inline HFP __m128i s_denorm(__m128i v)
++{
++    __m128i t = _mm_and_si128(v, _mm_set1_epi32(0x7fffffff));
++    return _mm_and_si128(_mm_cmpgt_epi32(t, _mm_setzero_si128()),
++                         _mm_cmpgt_epi32(_mm_set1_epi32(0x00800000), t));
++}
++/*
++ * A zero result is only taken when it is exact: a product that underflows
++ * gives zero too, and then softfloat has to set the underflow flag.
++ */
++static inline HFP bool s_range_bad(__m128 r, __m128 zero_ok)
++{
++    __m128 a = _mm_and_ps(r, _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff)));
++    __m128 big = _mm_cmp_ps(a, _mm_set1_ps(__FLT_MAX__), _CMP_NLE_UQ);
++    __m128 tiny = _mm_andnot_ps(zero_ok, _mm_cmp_ps(a, _mm_set1_ps(__FLT_MIN__), _CMP_LE_OQ));
++    return _mm_movemask_ps(_mm_or_ps(big, tiny)) != 0;
++}
++#define ISZ(v) _mm_cmp_ps(v, _mm_setzero_ps(), _CMP_EQ_OQ)
++
++static inline HFP bool host_bin_s(void *vd, void *vn, void *vm, int k,
++                                  const float_status *s, uint32_t desc, int op)
++{
++    if (!host_fpv_ok(s, desc)) {
++        HREJ(op, HS_MODE);
++    }
++    __m128i n = hv_load(vn, desc), m = hv_load(vm, desc);
++    if (hv_any(_mm_or_si128(s_denorm(n), s_denorm(m)))) {
++        HREJ(op, HS_DENORM);
++    }
++    __m128 x = _mm_castsi128_ps(n), y = _mm_castsi128_ps(m), r, z;
++    if (k == 2) {
++        r = _mm_mul_ps(x, y);
++        z = _mm_or_ps(ISZ(x), ISZ(y));
++    } else {
++        r = k ? _mm_sub_ps(x, y) : _mm_add_ps(x, y);
++        /* exactly zero, whatever the host does with tiny results */
++        z = _mm_cmp_ps(x, k ? y : _mm_xor_ps(y, _mm_set1_ps(-0.0f)), _CMP_EQ_OQ);
++    }
++    if (s_range_bad(r, z)) {
++        HREJ(op, HS_RANGE);
++    }
++    hv_store(vd, _mm_castps_si128(r), desc);
++    HSTAT(op, HS_OK);
++    return true;
++}
++static HFP QEMU_NOINLINE_HOST bool host_fadd_s(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_bin_s(vd, vn, vm, 0, s, desc, HO_fadd_s);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fsub_s(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_bin_s(vd, vn, vm, 1, s, desc, HO_fsub_s);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmul_s(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_bin_s(vd, vn, vm, 2, s, desc, HO_fmul_s);
++}
++static inline HFP bool host_fma_s(void *vd, void *vn, void *vm, int neg,
++                                  const float_status *s, uint32_t desc, int op)
++{
++    if (!host_fpv_ok(s, desc)) {
++        HREJ(op, HS_MODE);
++    }
++    __m128i n = hv_load(vn, desc), m = hv_load(vm, desc), a = hv_load(vd, desc);
++    if (hv_any(_mm_or_si128(_mm_or_si128(s_denorm(n), s_denorm(m)), s_denorm(a)))) {
++        HREJ(op, HS_DENORM);
++    }
++    __m128 x = _mm_castsi128_ps(n), y = _mm_castsi128_ps(m), z = _mm_castsi128_ps(a);
++    __m128 r = neg ? _mm_fnmadd_ps(x, y, z) : _mm_fmadd_ps(x, y, z);
++    /* zero is exact when the product is zero, and that is all we accept */
++    if (s_range_bad(r, _mm_and_ps(ISZ(r), _mm_or_ps(ISZ(x), ISZ(y))))) {
++        HREJ(op, HS_RANGE);
++    }
++    hv_store(vd, _mm_castps_si128(r), desc);
++    HSTAT(op, HS_OK);
++    return true;
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmla_s(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_fma_s(vd, vn, vm, 0, s, desc, HO_fmla_s);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmls_s(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_fma_s(vd, vn, vm, 1, s, desc, HO_fmls_s);
++}
++#undef ISZ
++
++/* Minimum and maximum of single precision numbers, compared as integers. */
++static inline HFP bool host_minmax_s(void *vd, void *vn, void *vm, bool max,
++                                     const float_status *s, uint32_t desc)
++{
++    if (!host_fpv || simd_oprsz(desc) > 16) {
++        HREJ(HO_minmax_s, HS_MODE);
++    }
++    __m128i n = hv_load(vn, desc), m = hv_load(vm, desc);
++    const __m128i mag = _mm_set1_epi32(0x7fffffff), inf = _mm_set1_epi32(0x7f800000);
++    if (hv_any(_mm_or_si128(s_denorm(n), s_denorm(m)))) {
++        HREJ(HO_minmax_s, HS_DENORM);
++    }
++    if (hv_any(_mm_or_si128(_mm_cmpgt_epi32(_mm_and_si128(n, mag), inf),
++                            _mm_cmpgt_epi32(_mm_and_si128(m, mag), inf)))) {
++        HREJ(HO_minmax_s, HS_RANGE);
++    }
++#define KEY(v) _mm_xor_si128(v, _mm_and_si128(_mm_srai_epi32(v, 31), mag))
++    __m128i a = KEY(n), b = KEY(m), r = max ? _mm_max_epi32(a, b) : _mm_min_epi32(a, b);
++    hv_store(vd, KEY(r), desc);
++#undef KEY
++    HSTAT(HO_minmax_s, HS_OK);
++    return true;
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmin_s(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_minmax_s(vd, vn, vm, false, s, desc);
++}
++static HFP QEMU_NOINLINE_HOST bool host_fmax_s(void *vd, void *vn, void *vm, const float_status *s, uint32_t desc)
++{
++    return host_minmax_s(vd, vn, vm, true, s, desc);
++}
++
++/* int16 / 2^shift to half: exact in single precision, rounded once. */
++static HFP QEMU_NOINLINE_HOST bool host_s16toh(void *vd, void *vn, int shift, const float_status *s, uint32_t desc)
++{
++    if (!host_fpv_ok(s, desc) || shift < 0 || shift > 9) {   /* 2^-9 is never tiny */
++        HREJ(HO_cvt_h, HS_MODE);
++    }
++    __m256 r = _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(hv_load(vn, desc)));
++    r = _mm256_mul_ps(r, _mm256_set1_ps(1.0f / (1 << shift)));
++    hv_store(vd, _mm256_cvtps_ph(r, _MM_FROUND_TO_NEAREST_INT), desc);
++    HSTAT(HO_cvt_h, HS_OK);
++    return true;
++}
++
++/* Half to int16 with the given rounding; anything out of range is sent back. */
++static HFP QEMU_NOINLINE_HOST bool host_htos16(void *vd, void *vn, int rmode, const float_status *s, uint32_t desc)
++{
++    if (!host_fpv || simd_oprsz(desc) > 16
++        || !(s->float_exception_flags & float_flag_inexact)) {
++        HREJ(HO_cvt_h, HS_MODE);
++    }
++    __m128i n = hv_load(vn, desc);
++    if (unlikely(hv_any(h_denorm(n)) && !h_denorm_ok(s))) {
++        HREJ(HO_cvt_h, HS_DENORM);
++    }
++    __m256 r = _mm256_cvtph_ps(n);
++    switch (rmode) {
++    case float_round_nearest_even:
++        r = _mm256_round_ps(r, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
++        break;
++    case float_round_down:
++        r = _mm256_round_ps(r, _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC);
++        break;
++    case float_round_up:
++        r = _mm256_round_ps(r, _MM_FROUND_TO_POS_INF | _MM_FROUND_NO_EXC);
++        break;
++    case float_round_to_zero:
++        r = _mm256_round_ps(r, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
++        break;
++    default:
++        HREJ(HO_cvt_h, HS_MODE);
++    }
++    __m256 a = _mm256_and_ps(r, _mm256_castsi256_ps(_mm256_set1_epi32(0x7fffffff)));
++    if (unlikely(_mm256_movemask_ps(_mm256_cmp_ps(a, _mm256_set1_ps(32768.0f), _CMP_NLT_UQ)))) {
++        HREJ(HO_cvt_h, HS_RANGE);
++    }
++    __m256i i = _mm256_cvtps_epi32(r);
++    hv_store(vd, _mm_packs_epi32(_mm256_castsi256_si128(i), _mm256_extracti128_si256(i, 1)), desc);
++    HSTAT(HO_cvt_h, HS_OK);
++    return true;
++}
++#else
++#define HAVE_HOST_FPV 0
++#endif
++#endif
+diff --git a/target/arm/tcg/vfp_helper.c b/target/arm/tcg/vfp_helper.c
+index 8d3f6e3..8324881 100644
+--- a/target/arm/tcg/vfp_helper.c
++++ b/target/arm/tcg/vfp_helper.c
+@@ -24,6 +24,7 @@
+ #include "cpu-features.h"
+ #include "fpu/softfloat.h"
+ #include "qemu/log.h"
++#include "fps_host_x86.h"
+ 
+ /*
+  * Set the float_status behaviour to match the Arm defaults:
+@@ -284,9 +285,57 @@ float64 VFP_HELPER(name, d)(float64 a, float64 b, float_status *fpst) \
+ { \
+     return float64_ ## name(a, b, fpst); \
+ }
++#ifdef HOST_FPV_CHECK
++#define HOST_FPS_CHECK(same) do {                                           \
++        float_status before_ = *fpst;                                       \
++        if (!(same) || memcmp(&before_, fpst, sizeof(before_))) {           \
++            fprintf(stderr, "HOSTFPV DIFFERENT in %s\n", __func__);         \
++            abort();                                                        \
++        }                                                                   \
++    } while (0)
++#else
++#define HOST_FPS_CHECK(same) ((void)0)
++#endif
++#if HAVE_HOST_FPS
++#undef VFP_BINOP
++#define VFP_BINOP(name) \
++dh_ctype_f16 VFP_HELPER(name, h)(dh_ctype_f16 a, dh_ctype_f16 b, float_status *fpst) \
++{ \
++    return float16_ ## name(a, b, fpst); \
++} \
++float32 VFP_HELPER(name, s)(float32 a, float32 b, float_status *fpst) \
++{ \
++    uint32_t r; \
++    if (host_ ## name ## s(&r, a, b, fpst)) { \
++        HOST_FPS_CHECK(r == float32_ ## name(a, b, fpst)); \
++        return r; \
++    } \
++    return float32_ ## name(a, b, fpst); \
++} \
++float64 VFP_HELPER(name, d)(float64 a, float64 b, float_status *fpst) \
++{ \
++    return float64_ ## name(a, b, fpst); \
++}
++#endif
+ VFP_BINOP(add)
+ VFP_BINOP(sub)
+ VFP_BINOP(mul)
++#if HAVE_HOST_FPS
++#undef VFP_BINOP
++#define VFP_BINOP(name) \
++dh_ctype_f16 VFP_HELPER(name, h)(dh_ctype_f16 a, dh_ctype_f16 b, float_status *fpst) \
++{ \
++    return float16_ ## name(a, b, fpst); \
++} \
++float32 VFP_HELPER(name, s)(float32 a, float32 b, float_status *fpst) \
++{ \
++    return float32_ ## name(a, b, fpst); \
++} \
++float64 VFP_HELPER(name, d)(float64 a, float64 b, float_status *fpst) \
++{ \
++    return float64_ ## name(a, b, fpst); \
++}
++#endif
+ VFP_BINOP(div)
+ VFP_BINOP(min)
+ VFP_BINOP(max)
+@@ -1120,6 +1169,13 @@ dh_ctype_f16 VFP_HELPER(muladd, h)(dh_ctype_f16 a, dh_ctype_f16 b,
+ float32 VFP_HELPER(muladd, s)(float32 a, float32 b, float32 c,
+                               float_status *fpst)
+ {
++#if HAVE_HOST_FPS
++    uint32_t r;
++    if (host_muladds(&r, a, b, c, fpst)) {
++        HOST_FPS_CHECK(r == float32_muladd(a, b, c, 0, fpst));
++        return r;
++    }
++#endif
+     return float32_muladd(a, b, c, 0, fpst);
+ }
+ 

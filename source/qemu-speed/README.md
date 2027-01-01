@@ -1,0 +1,42 @@
+# A faster QEMU for the emulators (test, not in any zip yet)
+
+QEMU runs the goggles' ARM programs on your computer. Avatar decoders work with 16-bit floating point numbers, eight at a time. Real goggles do that in one instruction. QEMU 11.2.0 does it in software, one number at a time. This patch lets QEMU use your PC's own float instructions for it, and for some 32-bit float work.
+
+**State:** works in our tests on Linux and on one Windows PC. Nobody outside this project has tried it. The emulators don't use it yet.
+
+**Licence:** the patch is GPL-2.0-or-later. QEMU as a whole is GPL-2.0, [text](LICENSE-GPL-2.0.txt). If you give out a built QEMU, its source must come with it.
+
+**Written with an AI (Claude).** QEMU's own project [limits AI-written code](https://www.qemu.org/docs/master/devel/llm-usage.html): a person has to understand it and be able to explain it. So please don't just pass this on to them.
+
+## What it changes
+
+- Vector add, subtract, multiply, multiply-add, minimum, maximum and conversions on 16-bit floats, and the matching 32-bit ones. Single 32-bit add, subtract, multiply and multiply-add.
+- It uses the PC's result only when that must be the same as QEMU's own. In all other cases (very small numbers, NaN, unusual rounding and so on) QEMU's own code runs.
+- x86-64 PCs only. It looks for the instructions it needs (F16C, AVX2, FMA) when it starts. Without them QEMU works as before. On an ARM computer it does nothing.
+- At its start QEMU also tests the C library's `fmaf()` and `fma()`. Some Windows libraries round them wrongly.
+- Set `QEMU_NO_HOST_FPV=1` to switch the fast part off and compare.
+
+## Build it (Linux)
+
+```
+git clone --depth 1 --branch v11.2.0 https://gitlab.com/qemu-project/qemu.git
+cd qemu
+git apply /path/to/qemu-11.2.0-host-float.patch
+mkdir b && cd b
+../configure --target-list=aarch64-softmmu,aarch64-linux-user --enable-sdl --disable-docs --disable-werror --disable-rust
+ninja
+```
+
+Then start the emulator with it: `QEMU=/path/to/qemu/b/qemu-system-aarch64 sh start.sh`. Your installed QEMU stays as it is.
+
+For Windows we built it on Linux with mingw-w64. We don't give out a built one yet.
+
+## Check that it still calculates the same
+
+```
+python3 make-float-test.py > float-test.c
+aarch64-linux-gnu-gcc -O2 -static -march=armv8.2-a+fp16 float-test.c -o float-test
+b/qemu-aarch64 ./float-test 300 7 | tail -1
+```
+
+It must say `ALL b5d220d943d9c82c`, the same as a QEMU without the patch. The test runs 107 forms of the changed instructions with many awkward numbers.
