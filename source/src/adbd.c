@@ -14,6 +14,8 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
+#include <stddef.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
@@ -95,6 +97,7 @@ static void sync_(int s) {
 static int service(char *n, pid_t *pid) {
     int tcp = !strncmp(n, "tcp:", 4), k = -1;
     if (tcp) { struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(n + 4)), .sin_addr = { htonl(INADDR_LOOPBACK) } }; k = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0); if (connect(k, (struct sockaddr *)&a, sizeof a)) { close(k); return -1; } *pid = 0; return k; }
+    if (!strncmp(n, "localabstract:", 14)) { struct sockaddr_un a = { .sun_family = AF_UNIX }; size_t l = strlen(n + 14); if (!l || l > sizeof a.sun_path - 1) return -1; memcpy(a.sun_path + 1, n + 14, l); k = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0); if (connect(k, (struct sockaddr *)&a, (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + l))) { close(k); return -1; } *pid = 0; return k; }
     if (strncmp(n, "shell", 5) && strncmp(n, "exec:", 5) && strcmp(n, "sync:") && strcmp(n, "root:")) return -1;
     int s[2]; if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, s)) return -1; pid_t p = fork(); if (p) { close(s[1]); *pid = p; return s[0]; }
     signal(SIGCHLD, SIG_DFL); for (int i = 0; i < NS; i++) if (S[i].peer) close(S[i].fd); close(port); close(s[0]);
@@ -119,7 +122,7 @@ int main(int c, char **v) {
     char p[64], n[32]; signal(SIGPIPE, SIG_IGN); signal(SIGCHLD, SIG_IGN);
     const char *want = c > 1 ? v[1] : "adb"; size_t wl = strlen(want);
     for (int w = 0; port < 0; w++) {
-        for (int i = 0; i < 64 && port < 0; i++) { snprintf(p, sizeof p, "/sys/class/virtio-ports/vport%dp%d/name", i / 4, i % 4); int f = open(p, O_RDONLY); if (f < 0) continue; ssize_t k = read(f, n, sizeof n - 1); close(f); if (k > 0 && (size_t)k >= wl && !strncmp(n, want, wl)) { snprintf(p, sizeof p, "/dev/vport%dp%d", i / 4, i % 4); port = open(p, O_RDWR | O_NONBLOCK | O_CLOEXEC); } }
+        for (int i = 0; i < 64 && port < 0; i++) { snprintf(p, sizeof p, "/sys/class/virtio-ports/vport%dp%d/name", i / 8, i % 8); int f = open(p, O_RDONLY); if (f < 0) continue; ssize_t k = read(f, n, sizeof n - 1); close(f); if (k > 0 && (size_t)k >= wl && !strncmp(n, want, wl)) { snprintf(p, sizeof p, "/dev/vport%dp%d", i / 8, i % 8); port = open(p, O_RDWR | O_NONBLOCK | O_CLOEXEC); } }
         if (port < 0) { if (w > 20) return 0; usleep(300000); }
     }
     static uint8_t in[sizeof(msg_t) + MAXP + 1]; size_t have = 0; static uint8_t b[MAXP]; static struct pollfd f[NS + 1];

@@ -138,6 +138,11 @@ static void rc_parse(const char *path) {
 static void setprop(const char *n, const char *v);
 #define N3_PATCHED "emulator stand-in: patched copy"
 static int n3, n3_policy; static const char *rc_from = "";
+/* a USB function that a program serves: this kernel has no USB device side, so its endpoints are named pipes (g3usb has the other ends). Tinkerglass's own (tgc...) get two, and only once tg-usbd had time to describe them; its placeholders have none */
+static void usb_function(const char *name, const char *at) {
+    char p[128]; snprintf(p, sizeof p, "%s/ep0", at); mkfifo(p, 0660); if (strncmp(name, "tgc", 3)) return;
+    if (!fork()) { usleep(300000); for (int i = 1; i < 3; i++) { snprintf(p, sizeof p, "%s/ep%d", at, i); mkfifo(p, 0660); } _exit(0); }
+}
 static void rc_run(const char *c) {
     char b[512], *v[16] = { 0 }; int n = 0; snprintf(b, sizeof b, "%s", c);
     for (char *p = b; *p && n < 15;) {                  /* words, "quoted ones" too */
@@ -161,6 +166,7 @@ static void rc_run(const char *c) {
     else if (!strcmp(v[0], "write") && n > 2) { int fd = open(v[1], O_WRONLY | O_CREAT | O_CLOEXEC, 0600); r = fd < 0 ? -1 : write(fd, v[2], strlen(v[2])) < 0 ? -1 : 0; if (fd >= 0) close(fd); }
     else if (!strcmp(v[0], "rm") && n > 1) { r = unlink(v[1]); if (r && errno == ENOENT) r = 0; }
     else if (!strcmp(v[0], "symlink") && n > 2) r = symlink(v[1], v[2]);
+    else if (!strcmp(v[0], "mount") && n > 3 && !strcmp(v[1], "functionfs")) usb_function(v[2], v[3]);
     else if (!strcmp(v[0], "mount") && n > 3) r = mount(v[2], v[3], v[1], 0, n > 4 ? v[4] : NULL);
     else if (!strcmp(v[0], "wait") && n > 1) { int t = (n > 2 ? atoi(v[2]) : 5) * 10; while (t-- > 0 && access(v[1], F_OK)) usleep(100000); }
     else { say("rc: command not imitated: %s", c); return; }
@@ -306,7 +312,11 @@ static void sys_make(void) {
 rest:
     if (n3) { mkdir("/sys/fs", 0755); umount("/sys/fs/selinux"); mkdir("/sys/fs/selinux", 0755); mount("tmpfs", "/sys/fs/selinux", "tmpfs", 0, "mode=755"); put("/sys/fs/selinux/enforce", "1"); }     /* the kernel here has no SELinux running: init answers for it */
     else mount("selinuxfs", "/sys/fs/selinux", "selinuxfs", 0, 0);
-    mount("configfs", "/sys/kernel/config", "configfs", 0, 0);
+    /* DJI's USB gadget as init and tgd see it: only files that remember what was written. usbcable.py makes the USB device */
+    if (v2) { mount("configfs", "/sys/kernel/config", "configfs", 0, 0); return; }
+    mkdir("/sys/kernel/config", 0755); mount("tmpfs", "/sys/kernel/config", "tmpfs", 0, "mode=755");
+    { static const char *const d[] = { "", "/functions", "/os_desc", "/configs", "/configs/c.1", "/configs/c.1/strings", "/configs/c.1/strings/0x409", "/functions/rndis.0", "/functions/mass_storage.0", "/functions/ffs.bulk", "/functions/ffs.bulk4", "/functions/ffs.adb" }; char p[128]; mkdir("/sys/kernel/config/usb_gadget", 0755);
+      for (size_t i = 0; i < sizeof d / sizeof *d; i++) { snprintf(p, sizeof p, "/sys/kernel/config/usb_gadget/g1%s", d[i]); mkdir(p, 0755); } put("/sys/kernel/config/usb_gadget/g1/UDC", "f9100000.usb"); }
 }
 static void modules(const char *list) {
     char b[4096], *save; if (get(list, b, sizeof b) <= 0) return;
@@ -366,7 +376,7 @@ int main(void) {
     umask(022);
     mkdir("/dev/pts", 0755); mount("devpts", "/dev/pts", "devpts", 0, 0);
     mkdir("/dev/socket", 0755); if (!is_v2()) mkdir("/dev/__properties__", 0755);      /* Android 6 makes a file of that name */
-     mkdir("/dev/usb-ffs", 0755); mkdir("/dev/bus", 0755); mkdir("/dev/bus/usb", 0755);
+     mkdir("/dev/usb-ffs", 0755); mkdir("/dev/usb-ffs/adb", 0755); close(open("/dev/usb-ffs/adb/ep2", O_CREAT | O_WRONLY, 0660)); mkdir("/dev/bus", 0755); mkdir("/dev/bus/usb", 0755);
     symlink("/proc/self/fd", "/dev/fd");
     g2 = is_g2(); pad2 = has_pad(); n3 = is_n3(); v2 = is_v2(); if (g2) setenv("LD_PRELOAD", "/system/lib64/libg2ashmem.so", 1); say("power-on (Goggles %s emulator, not real goggles)", is_int() ? "Integra" : g2 ? "2" : n3 ? "N3" : v2 ? "V2" : "3");
     mount("tmpfs", "/tmp", "tmpfs", 0, "mode=1777");

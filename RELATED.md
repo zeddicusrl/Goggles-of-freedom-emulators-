@@ -11,7 +11,8 @@ As of 31 December 2026. Lots of people are at it. We read these pages; unless it
 | [OpenOFDM](https://github.com/OpenOFDM/openofdm) | OpenOFDM | AGPL-3.0 | run here: decodes a made-up HDZero signal |
 | [fpvOS mod](https://github.com/OpenOFDM/tinkerglass-mod-fpvos) | bkleiner | AGPL-3.0 | receiver and transmitter code for the Ascent signal |
 | [fpvDROID](https://github.com/Auburn/fpvDROID) | Auburn | GPL-2.0 | makes the HDZero test signal |
-| [tgemu](https://github.com/tinkerglass-org/tgemu) | tinkerglass-org | AGPL-3.0 | the Tinkerglass team's own emulator of the Goggles 3, for Linux. Run here: its fault tests showed three gaps in ours, closed in Goggles 3 Update 9. It also flies a simulated drone; this repository's `native/FLIGHT.md` connects to that |
+| [tgemu](https://github.com/tinkerglass-org/tgemu) | tinkerglass-org | AGPL-3.0 | the Tinkerglass team's own emulator of the Goggles 3, for Linux. Run here: its fault tests showed three gaps in ours, closed in Goggles 3 Update 9. Its way of standing in for the goggles' USB files with pipes gave us the idea for ours. It also flies a simulated drone; this repository's `native/FLIGHT.md` connects to that |
+| [usbip-win2](https://github.com/vadimgrn/usbip-win2) | vadimgrn | see there | the driver that lets Windows plug in the pretend goggles. You install it yourself; not tried by us yet |
 | [Open58](https://github.com/fredericktky/Open58) | fredericktky | see there | live picture from a USB adapter |
 | [fpvOS](https://github.com/gehee/fpvOS) | gehee | GPL-3.0 | runs in the Ascent goggles emulator |
 

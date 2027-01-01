@@ -78,6 +78,15 @@ New in Update 10: a mod that cancels large USB reads no longer crashes a Mac in 
 after a quick restart on Mac and Linux.
 
 
+AS A USB DEVICE (new in Update 11, NOT TRIED ON REAL WINDOWS YET)
+The pretend goggles can show up on this PC as a plugged-in USB device, for installers such as Tinkerglass's web page.
+1. Unplug your real goggles, so that nothing can pick the wrong ones.
+2. Install the free program USBip (usbip-win2), made by someone else: https://github.com/vadimgrn/usbip-win2/releases
+   It is a driver. Its maker recommends a restore point first. USB devices restart while it installs.
+3. Put  usb = yes  into settings.txt and start again. The goggles plug themselves in.
+Their serial number begins with EMULATOR. An install that works here is no proof that it works on real goggles.
+
+
 WHAT IT CAN'T DO
 - The radio is pretended: it always starts, never gets hot and hears a clean signal. There is no Wi-Fi chip.
   The video chip is pretended too: ffmpeg on this computer does its work.

@@ -38,6 +38,8 @@ New zips are installed at the next start. The mods are there about a minute afte
 
 For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install files, then `python3 tests/start.py good FILES` installs them, restarts twice and holds BACK at power-on.
 
+**New in Update 11 (Goggles 3):** the goggles can be plugged into a computer as a USB device. Tinkerglass's web installer installs over it. See [As a USB device](#as-a-usb-device).
+
 **New in Update 10 (Goggles 3):**
 
 - **Radio, stopping:** a program that cancels a USB read of more than 16 KB no longer crashes the pretend goggles' kernel. Found and fixed by Naco. The crash only happens on a Mac in the fast mode. We checked on Linux that the wrong step is gone; not tried on a Mac.
@@ -110,6 +112,24 @@ It goes 30 to 90 times slower than real. A search takes about half a minute. If 
 
 **What this is, honestly:** with `open58`, `window`, `screen` and `camera` the computer receives and decodes, and the goggles only show the finished picture, close to real time. A mod in the goggles is not tested by that. Of HDZero, only the picture comes over, not the flight data that Open58 draws on top; `live window Open58` should bring that too (not tried). With `live signal`, a real recording of an analog drone was decoded by the Analog mod in the goggles. Tried with made-up signals: analog 18, HDZero 11, a video file 25 to 29 pictures a second. Not yet tried on real Windows or with a real adapter plugged in. The emulator only receives.
 
+## As a USB device
+
+New in Update 11. The pretend goggles can be plugged into a computer as a USB device, so that an installer finds them like real ones and you can practise an install, or test your installer, with no risk. It is off at first: set `usb = yes` in `settings.txt` (or start with `--usb`). No real USB port is touched: it goes by USB/IP, a protocol that is part of Linux.
+
+**Unplug your real goggles first**, so that an installer can't pick the wrong ones. The pretend ones show a serial number that begins with `EMULATOR`.
+
+- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3:0020`.
+- **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. **Not tried on Windows yet.**
+- **Mac:** we know of no USB/IP program for it.
+
+They come as new ones do, with adb off, and an installer turns it on. Tried on a Linux test computer, 1 January 2027:
+
+- **Tinkerglass's web installer**, built from its public source (7558354) and run in Chrome: it connected, turned adb on, copied its files (1.2 MB, about 60 KB a second), installed, and said that Tinkerglass is running. With "start at power-on" switched on, it was back after a restart and the page connected again by itself. Chrome's own "choose a device" window was skipped by our test.
+- **Kookaburra's PC helper** (version 44, its Linux side built from source without its decoder programs): finds the goggles once adb is on. Nothing more of it was tried.
+- **Google's adb:** shell and copying files both ways.
+
+**What it is not:** only what an installer needs is there, not the goggles' network, SD card or serial port over USB. The answers on DJI's own interface are ours, made from what Tinkerglass's public source reads, and never compared with real goggles. An install that works here is no proof that it works on real goggles. The pipes in place of the kernel's USB files are an idea from [tgemu](https://github.com/tinkerglass-org/tgemu). Code: `usbcable.py`, `src/usb.c`.
+
 ## What a pass means
 
 **It means:** the mod's real program starts, draws, stops and leaves the start-up files alone; Tinkerglass goes back to the normal menu when a mod crashes or hangs; a dead battery in the middle of an install does not stop the next start.
@@ -136,7 +156,8 @@ A **fail** is worth more than a pass: it is a reason not to install.
 | Video chip (H.264, H.265) | stand-in with the calls that Tinkerglass's PC Display uses; ffmpeg on this computer does the decoding (`src/vdec.c`, `videochip.py`) |
 | Main radio | pretended on USB, with its start, loading, tuning, gain and samples (`src/sparrow2.c`). Kookaburra still gets its own simpler one, and a pretend transmitter (`etc/radio/`, `src/g3radio.c`) |
 | Wi-Fi chip | missing |
-| 2D graphics chip, the goggles' USB socket | missing |
+| The goggles' USB socket | pretended by USB/IP, when switched on: DJI's interface for turning adb on, adb, Tinkerglass's link (`usbcable.py`, `src/usb.c`) |
+| 2D graphics chip | missing |
 
 ## Which mods get how far
 

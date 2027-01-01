@@ -1,6 +1,10 @@
 # yes: the adb program of this computer can reach the pretend goggles, and nothing outside this computer can
 adb = no
 
+# yes: the pretend goggles can be plugged into this computer as a USB device, for programs that use adb.
+# It needs a USB/IP program: README, "As a USB device". Unplug real goggles first. Not on a Mac.
+usb = no
+
 # yes: time in the goggles runs slowly, so that heavy video programs keep up. Everything then takes several times longer.
 slow = no
 

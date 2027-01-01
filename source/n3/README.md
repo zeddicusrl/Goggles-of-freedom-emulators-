@@ -38,6 +38,20 @@ Tried so far: Tinkerglass's source of 30 December 2026 (225afd6) with its Backgr
 
 **Mods that bring their own radio program** (analog, HDZero, Walksnail receivers and others) need the radio chip. There is none here. They may open, but they can't receive anything, and none has been tried on this N3 version.
 
+## As a USB device
+
+New in Update 4. The pretend goggles can be plugged into a computer as a USB device, so that an installer finds them like real ones and you can practise an install, or test your installer, with no risk. It is off at first: set `usb = yes` in `settings.txt` (or start with `--usb`). No real USB port is touched: it goes by USB/IP, a protocol that is part of Linux.
+
+**Unplug your real goggles first**, so that an installer can't pick the wrong ones. The pretend ones show a serial number that begins with `EMULATOR`.
+
+- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3:0020`.
+- **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. **Not tried on Windows yet.**
+- **Mac:** we know of no USB/IP program for it.
+
+They come with adb already on, which is simpler than on real ones. Tried on a Linux test computer, 1 January 2027: the computer sees them, and Google's adb opens a shell and copies files both ways. **Tinkerglass's installer finds them but can't install yet:** on an N3 it first loads a changed copy of the goggles' own SELinux policy, and that file is DJI's, so it is not in here. It stops there and changes nothing. Over USB, use the Goggles 3 emulator to practise; here, put the zips into `mods`.
+
+**What it is not:** only what an installer needs is there, not the goggles' network, SD card or serial port over USB. The answers on DJI's own interface are ours, made from what Tinkerglass's public source reads, and never compared with real goggles. An install that works here is no proof that it works on real goggles. The pipes in place of the kernel's USB files are an idea from [tgemu](https://github.com/tinkerglass-org/tgemu). Code: `usbcable.py`, `src/usb.c`.
+
 ## Live video
 
 The emulator can show a live picture that this computer already has, where DJI's own live picture would be.

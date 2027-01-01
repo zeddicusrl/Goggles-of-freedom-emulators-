@@ -75,6 +75,16 @@ New in Update 8: stopping a mod that reads more than 16 KB at a time no longer c
 fixed by Naco), and the radio loses fewer samples when the emulator is held up for a moment.
 
 
+AS A USB DEVICE (new in Update 10, NOT TRIED ON REAL WINDOWS YET)
+The pretend goggles can show up on this PC as a plugged-in USB device, for programs that use adb.
+Tinkerglass's public installer does not know these goggles yet.
+1. Unplug your real goggles, so that nothing can pick the wrong ones.
+2. Install the free program USBip (usbip-win2), made by someone else: https://github.com/vadimgrn/usbip-win2/releases
+   It is a driver. Its maker recommends a restore point first. USB devices restart while it installs.
+3. Put  usb = yes  into settings.txt and start again. The goggles plug themselves in.
+Their serial number begins with EMULATOR. An install that works here is no proof that it works on real goggles.
+
+
 LIVE VIDEO
 The goggles can show a live picture that this PC already has, where DJI's own live picture would be.
 From a drone (analog or HDZero), with a USB adapter and Open58 (https://github.com/fredericktky/Open58):

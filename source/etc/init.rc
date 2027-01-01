@@ -3,12 +3,32 @@ service g3panel /system/bin/g3panel
 service g3shell /system/bin/g3shell
 service g3adbd /system/bin/g3adbd adb
     oneshot
+service g3usbadb /system/bin/g3adbd usbadb
+    oneshot
+service g3usb /system/bin/g3usb
+    oneshot
 service g3files /system/bin/g3adbd files
     oneshot
 service g3syslog /system/bin/g3syslog /system/etc/g3/telemetry.csv
 on property:sys.usb.config=none
+    rm /sys/kernel/config/usb_gadget/g1/UDC
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f1
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f2
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f3
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f4
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f5
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f6
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f7
+    rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f8
     setprop sys.usb.state none
 on property:sys.usb.config=rndis,mass_storage,bulk,acm
+    write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"
+    setprop sys.usb.state ${sys.usb.config}
+on property:sys.usb.config=rndis,mass_storage,bulk,acm,adb
+    write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"
+    setprop sys.usb.state ${sys.usb.config}
+on property:sys.usb.config=acm,adb
+    write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"
     setprop sys.usb.state ${sys.usb.config}
 service g3live /system/bin/g3live
     oneshot

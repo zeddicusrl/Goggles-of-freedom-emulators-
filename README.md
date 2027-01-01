@@ -14,13 +14,29 @@ The newest version for each pair of DJI goggles, each in its own folder:
 
 | | Windows | Mac (new) | Linux | Version | How to |
 |---|---|---|---|---|---|
-| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2010.zip) | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2010.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2010.zip) | Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
-| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%209.zip) | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%209.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%209.zip) | Update 9, live video, pretend radio, now also with the raw samples of four antennas (by Naco), flight data and camera from tgemu | [readme](source/g2/README.md) |
-| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
-| [Goggles Integra](Goggles%20Integra/) (new, first version) | [Windows](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Windows%20-%20Update%202.zip) | [Mac](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Mac%20-%20Update%202.zip) | [Linux](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Linux%20-%20Update%202.zip) | Update 2, pretend radio (also four antennas, by Naco), live video; for people who port mods, no mod tried in it yet | [readme](source/integra/README.md) |
+| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2011.zip) | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2011.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2011.zip) | Update 11: shows up as a [USB device](#plug-the-pretend-goggles-into-a-computer-new), so that installers can be practised. Since Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
+| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%2010.zip) | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%2010.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%2010.zip) | Update 10, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video, pretend radio with the raw samples of four antennas (by Naco), flight data and camera from tgemu | [readme](source/g2/README.md) |
+| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%204.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video | [readme](source/n3/README.md) |
+| [Goggles Integra](Goggles%20Integra/) (new, first version) | [Windows](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Mac](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); pretend radio (also four antennas, by Naco), live video; for people who port mods, no mod tried in it yet | [readme](source/integra/README.md) |
 | [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Mac](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
 
 On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows, `bash START.command` in Terminal on a Mac, or `sh start.sh` on Linux. The first start downloads about 530 MB (FPV Goggles V2: 350 MB) from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
+
+### Plug the pretend goggles into a computer (new)
+
+Set `usb = yes` in `settings.txt`, and the computer sees a pair of goggles on USB. Practise an install, or test your own installer, with no goggles at risk.
+
+![Tinkerglass's web installer, built from its public source, after installing on the pretend Goggles 3](source/usb-web-install.png)
+
+| Tried on a Linux test computer | Goggles 3 | N3 | Goggles 2, Integra |
+|---|---|---|---|
+| The computer sees the goggles, adb works | yes | yes | yes |
+| [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass)'s web installer, built from source | installs, starts, and is back after a restart | no: stops at a step that needs a file of DJI's | not supported by it yet |
+| [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)'s PC helper, built from source | finds the goggles; no more was tried | not tried | not tried |
+
+- **Linux:** most kernels have what it needs (`vhci-hcd`). **Windows:** needs the driver [usbip-win2](https://github.com/vadimgrn/usbip-win2), by someone else, and **has not been tried yet.** **Mac:** we know of no program for it.
+- Unplug real goggles first. A good install here is no proof for real goggles.
+- [How to, and what is pretended](source/README.md#as-a-usb-device)
 
 ### Mac versions (new, please try them)
 

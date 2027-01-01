@@ -31,7 +31,7 @@ for d in dev proc sys tmp vendor data cache blackbox cali; do mkdir -p $R/$d; do
 S="tmp/arm64-v8a/system.img?offset=1048576"; dbg() { debugfs -R "$1" "$S" 2>/dev/null; }     # the partition starts 1 MiB into the image; no mounting
 for f in bin/linker64 bin/sh bin/toybox bin/toolbox lib64/libc.so lib64/libdl.so lib64/libm.so lib64/libc++.so lib64/liblog.so lib64/libselinux.so lib64/libcutils.so lib64/libcrypto.so lib64/libz.so lib64/libpcre2.so lib64/libpackagelistparser.so lib64/libbase.so; do dbg "dump /system/$f $R/system/$f"; [ -s $R/system/$f ] || [ ${f#lib64/libpackage} != "$f" ] || { echo "not found in Google's image: $f"; exit 1; }; done
 find $R/system/lib64 -size 0 -delete; for t in $(cat etc/toybox); do ln -s toybox $R/system/bin/$t; done; for t in getprop getevent; do ln -s toolbox $R/system/bin/$t; done
-cp bin/g3boot $R/sbin/; G=$(cat MODEL); for f in g3init g3shell g3adbd g3panel g3syslog g3play g3live g3radio g3sparrow dji_glasses; do cp bin/$f $R/system/bin/; done; cp bin/*.so $R/system/lib64/; chmod 755 $R/system/bin/* $R/sbin/* 2>/dev/null || true
+cp bin/g3boot $R/sbin/; G=$(cat MODEL); for f in g3init g3shell g3adbd g3usb g3panel g3syslog g3play g3live g3radio g3sparrow dji_glasses; do cp bin/$f $R/system/bin/; done; cp bin/*.so $R/system/lib64/; chmod 755 $R/system/bin/* $R/sbin/* 2>/dev/null || true
 : > $R/system/lib/modules/order
 head -c 14455 downloads/$P > tmp/k/lib/modules/usbip-core.ko.zst; tail -c 25662 downloads/$P > tmp/k/lib/modules/vhci-hcd.ko.zst
 for m in usbip-core vhci-hcd virtio_dma_buf drm_shmem_helper virtio-gpu virtio_input; do f=$(find tmp/k/lib/modules -name "$m.ko.zst"); [ -n "$f" ] || continue; cp "$f" $R/system/lib/modules/; echo $m.ko.zst >> $R/system/lib/modules/order; done

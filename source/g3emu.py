@@ -40,9 +40,9 @@ def native():
 
 class Emu:
     # slow=True: time inside runs as slowly as the pretend processor, so that video programs keep up (their picture is then right, but in slow motion)
-    def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False, memory=0):
+    def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False, memory=0, usb=False):
         self.memory = memory or {'g3': 512, 'v2': 3072}.get(MODEL, 2048)       # MB. Goggles 3: 512 leaves 453 MB in all, real ones have 450; with 2048 a mod that eats memory took so long that Tinkerglass never saw a crash loop
-        self.one, self.two = threading.RLock(), threading.RLock(); self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None; self.fast = not slow and native()
+        self.one, self.two = threading.RLock(), threading.RLock(); self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = self.cable = None; self.usb = usb and MODEL != 'v2'; self.fast = not slow and native()
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
         for d in ('system', 'vendor', 'data', 'cache', 'blackbox'):
@@ -73,14 +73,16 @@ class Emu:
         self.boots += 1; self.log = f'{self.w}/console.{self.boots}.log'
         t = self.t = tempfile.mkdtemp(prefix='g3')           # short paths for the sockets
         if WIN: ports = {}
-        for n in 'cqfv' if WIN else '':                           # a free port each
+        for n in 'cqfvku' if WIN else '':                           # a free port each
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
-        self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfv'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
+        self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfvku'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
         a = [qemu(), '-M', 'virt', '-cpu', 'host' if self.fast else cpu(), '-smp', '4', *(['-accel', 'hvf'] if self.fast else ['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', str(self.memory), '-kernel', f'{self.src}/kernel', '-nodefaults',
              '-append', f'root=/dev/vda ro rootfstype=ext4 init=/sbin/g3boot console=ttyAMA0 loglevel=5 panic=-1 security=selinux selinux=1 enforcing=0 fbcon=map:9 vt.global_cursor_default=0 g3.time={int(time.time())} ' + ('mem=2G ' + 'g3.slow=1 ' * bool(self.slow) if MODEL == 'v2' else '') + ('video=Virtual-1:%dx%d ' % self.size if MAC else '') + self.append,       # a Mac's window begins at 640 x 480 and would make the goggles' screen as small
              '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
              '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=f,{host("f")},server=on,wait=off', '-device', 'virtserialport,chardev=f,name=files', '-chardev', f'socket,id=v,{host("v")},server=on,wait=off', '-device', 'virtserialport,chardev=v,name=video', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
              '-device', 'virtio-gpu-pci,xres=%d,yres=%d' % self.size, '-device', 'virtio-keyboard-pci', *(['-device', 'virtio-tablet-pci'] if self.size[0] * 9 > self.size[1] * 16 else []), '-display', window_kind() + ',show-cursor=on' if self.window else 'none', '-name', f'{NAME} emulator - Update {UPDATE} (the picture takes a few seconds)']
+        if self.usb:                                            # the pretend USB cable, usbcable.py
+            for n, name in ('k', 'cable'), ('u', 'usbadb'): a += ['-chardev', f'socket,id={n},{host(n)},server=on,wait=off', '-device', f'virtserialport,chardev={n},name={name}']
         if self.adb:
             self.adb = 0
             for p in range(5555, 5586, 2):                      # where the adb program looks for emulators; this computer only
@@ -98,7 +100,14 @@ class Emu:
         self.p = subprocess.Popen(a, stderr=open(f'{self.w}/qemu.err', 'w')); self.t0 = time.time()
         self.c = self._sock('c'); self.q = self._sock('q'); self.f = None; self.qf = self.q.makefile('r'); self.qf.readline(); self.qmp('qmp_capabilities'); self.up = False
         import videochip; self.chip = videochip.Chip(self._sock('v'))
+        if self.usb and not self.cable:
+            import usbcable; k = {'g3': {}, 'n3': dict(device_id='zv300', firmware='01.00.1500', adb_command=None)}.get(MODEL, dict(device_id='zv901' if MODEL == 'integra' else 'zv900', firmware='01.11.0000' if MODEL == 'integra' else '01.14.0000', adb_command=None)); self.cable = usbcable.Cable(self._usb_end, NAME, serial='EMULATOR-' + MODEL.upper(), **k)
         return self
+    def _usb_end(self, name):
+        """a new connection to a port of the running goggles, for the USB cable"""
+        s = socket.socket(socket.AF_INET if WIN else socket.AF_UNIX)
+        try: s.connect(self.at['k' if name == 'cable' else 'u']); return s
+        except OSError: s.close(); raise
     def _sock(self, n):
         for _ in range(600):
             if self.p.poll() is not None: break
@@ -300,12 +309,14 @@ def main():
     a = argparse.ArgumentParser(description='Start the emulator by hand. Keys: arrows, Enter = OK, Esc = BACK.')
     a.add_argument('work', help='folder for this pretend pair of goggles (kept between starts)'); a.add_argument('--inbox', help='folder to show at /tmp/inbox'); a.add_argument('--files', help='the same, but only if there is something in it'); a.add_argument('--no-window', action='store_true'); a.add_argument('--big', action='store_true', help='a window of 2400 x 1080 instead of 1600 x 720')
     a.add_argument('--mods', help='folder with Tinkerglass\'s zip and mods\' zips: installed when they changed since the last start'); a.add_argument('--only', help='of those, only these mods (ids with commas between)')
-    a.add_argument('--firmware', choices=('01.12', '01.14'), help='Goggles 2: the firmware version the goggles name'); a.add_argument('--slow', action='store_true', help='time inside runs only as fast as this computer keeps up'); a.add_argument('--adb', action='store_true', help='let the adb program of this computer reach the goggles'); a.add_argument('--live', help='a live picture from this computer: open58, "window NAME", screen, "camera NAME", "file PATH", signal or off'); a.add_argument('--settings', help='text file with the same choices')
+    a.add_argument('--firmware', choices=('01.12', '01.14'), help='Goggles 2: the firmware version the goggles name'); a.add_argument('--slow', action='store_true', help='time inside runs only as fast as this computer keeps up'); a.add_argument('--adb', action='store_true', help='let the adb program of this computer reach the goggles'); a.add_argument('--usb', action='store_true', help='let this computer see the goggles as a USB device (needs a USB/IP client, see README)'); a.add_argument('--live', help='a live picture from this computer: open58, "window NAME", screen, "camera NAME", "file PATH", signal or off'); a.add_argument('--settings', help='text file with the same choices')
     a.add_argument('--fpv-native', action='store_true', help='G2/G3: match the 768x576 tgemu camera height')
     o = a.parse_args(); s = settings(o.settings)
     native_view = MODEL in ('g2','g3') and (o.fpv_native or s.get('fpv_native') == 'yes')
     if s.get('slow') == 'yes': o.slow = True
     if s.get('adb') == 'yes': o.adb = True
+    if s.get('usb') == 'yes': o.usb = True
+    if o.usb and MODEL == 'v2': o.usb = False; print('USB: not in the FPV Goggles V2.')
     global CAREFUL
     if s.get('mac') == 'careful': CAREFUL = True
     fw = (o.firmware or s.get('firmware', '')) if MODEL == 'g2' else ''; os.makedirs(o.work, exist_ok=True); build = s.get('build', '') if MODEL == 'integra' else ''
@@ -323,7 +334,7 @@ def main():
     size = (2400,1080) if o.big else None
     if native_view and not o.big:
         size = (1024 if o.no_window else 1280,576)
-    e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else f'g3.build={build}' if build else o.v2, slow=o.slow, adb=o.adb, memory=mb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
+    e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else f'g3.build={build}' if build else o.v2, slow=o.slow, adb=o.adb, memory=mb, usb=o.usb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
     import live; L = live.Live(e); e.mods = o.mods
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)
@@ -333,6 +344,12 @@ def main():
         if (not os.path.exists(seen) or open(seen).read() != now) and install_v2(e, zips): open(seen, 'w').write(now)
     if e.adb: print(f'adb: this goggles is emulator-{e.adb - 1}, as in  adb -s emulator-{e.adb - 1} shell    (not in "adb devices"? Then: adb connect 127.0.0.1:{e.adb})')
     elif o.adb: print('adb: no free port between 5555 and 5585, so it is off.')
+    if e.cable:
+        import usbcable; at = f'127.0.0.1:{e.cable.port}'
+        if WIN and usbcable.usbip_exe(): threading.Thread(target=usbcable.plug, args=(at,), daemon=True).start()
+        elif WIN: print('USB: Windows needs the free program USBip for this, see README. Then start again.')
+        elif MAC: print('USB: a Mac has no program for this that we know of.')
+        else: print(f'USB: to plug the goggles in, in another terminal:  sudo modprobe vhci-hcd; sudo python3 {shlex.quote(os.path.join(HERE, "usbcable.py"))} plug {at}')
     if MODEL != 'v2': L.start(o.live or s.get('live', 'off'))
     on = [True]
     def watch():                                            # switched off with the Power button, or the window was closed
