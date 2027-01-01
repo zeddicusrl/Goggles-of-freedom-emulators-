@@ -1,0 +1,15 @@
+The screen program for the emulator, on Ubuntu 24.04 with gcc-aarch64-linux-gnu, g++-aarch64-linux-gnu, meson, ninja, qemu-user-static, python3:
+1. Unpack avatar-sbc-vrx.tar.xz. Change view/view.c or view/menu.c as you like.
+2. Libraries for arm64, all static, in one folder LIBS with include and lib. From Ubuntu's arm64 packages (ports.ubuntu.com), unpacked with dpkg -x:
+   libpixman-1-dev libfontconfig-dev libfreetype-dev libpng-dev libexpat1-dev libbrotli-dev libbz2-dev zlib1g-dev
+   Copy their usr/include to LIBS/include (also usr/include/aarch64-linux-gnu) and their .a files to LIBS/lib.
+3. Ubuntu's cairo needs X11, so build cairo 1.18.0 yourself, for aarch64, from https://launchpad.net/ubuntu/+source/cairo/1.18.0-3build1 :
+   meson setup b --cross-file YOURS --buildtype release --default-library static -Dfontconfig=enabled -Dfreetype=enabled -Dpng=enabled -Dzlib=enabled \
+     -Dxlib=disabled -Dxcb=disabled -Dquartz=disabled -Dtee=disabled -Dglib=disabled -Dspectre=disabled -Dsymbol-lookup=disabled -Dtests=disabled
+   If it complains about ctime_r, add  #define HAVE_CTIME_R 1  to b/config.h. Then  ninja -C b src/libcairo.a
+   Put libcairo.a into LIBS/lib and cairo's headers (src/cairo*.h, b/src/cairo-features.h) into LIBS/include/cairo.
+4. sh avatar-sbc/build.sh FULL-PATH/avatar-sbc-vrx FULL-PATH/LIBS FULL-PATH/OUT
+Put OUT/view into the emulator's folder sd-card.
+
+The whole package again: also build src/hz.c (aarch64-linux-gnu-gcc -O3 -mcpu=cortex-a55 -mno-outline-atomics -static -s -w src/hz.c -o OUT/hz -lm),
+then avatar-sbc/mkroot.sh (see its first lines), and pkg/pack-avatar-sbc.sh in our repository.

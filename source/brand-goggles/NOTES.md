@@ -1,4 +1,4 @@
-# Notes: emulators of the HDZero, Ascent and Walksnail goggles
+# Notes: emulators of the HDZero, Ascent and Walksnail goggles, and of AVATAR-SBC-VRX
 
 31 December 2026. These run the goggles' own programs on a computer, separate from the Goggles 3 emulator. Written for people who want to use, check or continue the work.
 
@@ -6,6 +6,7 @@
 |---|---|
 | HDZero Goggle, Goggle 2, BoxPro | work: HDZero's own public program, unchanged |
 | Caddx Ascent Goggles | work with fpvOS, the open replacement. Not with Caddx's own software, which is closed |
+| AVATAR-SBC-VRX, an open Avatar receiver | works: its own public screen program, unchanged, with made-up receiver values |
 | Walksnail | not possible yet, see below |
 
 ![The emulators with test pictures](overview.png)
@@ -32,7 +33,20 @@ The live picture is mixed in at the very end, under the goggles' menu and flight
 - It runs with `--no-radio`. The flight data in the picture are fpvOS's own made-up test flight.
 - `pkg/t/HOW-TO-BUILD.txt` has the build commands. The complete source is inside each Ascent zip.
 
+### AVATAR-SBC-VRX (1 January 2027)
+
+- Source: [AVATAR-SBC-VRX](https://github.com/Fire18Parrot/AVATAR-SBC-VRX) f232c7a, folder `view`, unchanged. It is a receiver on a Radxa Cubie A7Z, not a pair of goggles.
+- `avatar-sbc/platform.c` takes the place of the display driver and of Allwinner's closed video library. It puts the two see-through layers together and passes on where the picture belongs; `hz.c` mixes the picture in there. Every packet counts as a picture, nothing is decoded.
+- `avatar-sbc/radio.c` takes the place of the receiver: made-up signal, binding, air unit values, analog mode. None of the receiver's own code runs.
+- The buttons arrive as a keyboard, which the program also knows. Its own code for the board's buttons is not tried.
+- Tested on Linux, QEMU 8.2: the buttons beside the picture with the mouse except Left, and the keys, menu pages, a choice moves one step per press, channel change, analog and back, binding, scaling, heat warning, lost picture, report on the card, settings after a pulled battery, own `view` on the card, switching off in the menu. The Linux zip was started fresh with the real download. The Windows zip: only its Python part in its Windows mode, on Linux.
+- Building the three programs again from the source in the zip gives the same files.
+- Not tested: real Windows, a Mac, the link test, restart of the device, comparing with the real board.
+- Making it: `avatar-sbc/build.sh`, `avatar-sbc/mkroot.sh`, `pkg/pack-avatar-sbc.sh`. Library steps in `pkg/t/HOW-TO-BUILD-avatar-sbc.txt`.
+
 ## What was tested
+
+HDZero and Ascent, 31 December 2026. After the changes for AVATAR-SBC-VRX both still start with picture, menu and keys (HDZero Goggle and Ascent); their zips are unchanged.
 
 On Linux, with QEMU 8.2:
 

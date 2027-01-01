@@ -1,0 +1,11 @@
+AVATAR-SBC-VRX's screen program, commit f232c7a, unchanged (GPL-2.0, see GPL-2.0.txt): https://github.com/Fire18Parrot/AVATAR-SBC-VRX
+  Its source is in source/avatar-sbc-vrx.tar.xz. Its receiver, decoder, chip program and drivers are NOT in here.
+  Our parts that are linked with it or stand in for the receiver (source/avatar-sbc) are GPL-2.0 too. HOW-TO-BUILD.txt has the steps.
+Flight display font BTFL_000.bmp, by way of AVATAR-SBC-VRX (MIT, see AVATAR-SBC-VRX-NOTICES.txt): https://github.com/hd-zero/hdzero-goggle
+Exo 2 and Source Sans 3 fonts (SIL Open Font License, see EXO-2.txt and SOURCE-SANS-3.txt)
+Linked into the screen program. Texts in the folder libraries, sources at https://launchpad.net/ubuntu/+source/NAME/VERSION :
+  cairo 1.18.0-3build1 (LGPL-2.1 or MPL-1.1; built by us without X11)     pixman 0.42.2-1build1 (MIT)
+  fontconfig 2.15.0-1.1ubuntu2 (MIT-like)     freetype 2.13.2+dfsg-1ubuntu0.2 (GPL-2.0 or FreeType licence)
+  libpng1.6 1.6.43-5ubuntu0.7 (libpng licence)     expat 2.6.1-2ubuntu0.10 (MIT)     brotli 1.1.0-2ubuntu0.1 (MIT)
+  bzip2 1.0.8-5.1ubuntu0.1 (bzip2 licence)     zlib 1:1.3.dfsg-3.1ubuntu2.3 (zlib licence)
+  glibc 2.39-0ubuntu8 (LGPL-2.1)

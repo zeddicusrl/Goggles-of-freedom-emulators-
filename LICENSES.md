@@ -13,6 +13,8 @@
 | `source/brand-goggles/kestrel-gnd/` | GPL-3.0, [text](source/brand-goggles/kestrel-gnd/LICENSE-GPL-3.0.txt), our addition to [kestrel-gnd](https://github.com/gehee/kestrel-gnd) of fpvOS |
 | `HDZero Goggles/` | our files MIT; inside also [HDZero's goggles program](https://github.com/hd-zero/hdzero-goggle) (MIT) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |
 | `Ascent Goggles/` | our files MIT; inside also kestrel-gnd (GPL-3.0, with its source), ar_libre (GPL-2.0 or later) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |
+| `source/brand-goggles/avatar-sbc/` | [GPL-2.0-only](source/signals/LICENSE-GPL-2.0.txt), our stand-ins for the board of AVATAR-SBC-VRX |
+| `AVATAR-SBC-VRX Receiver/` | our files MIT and GPL-2.0; inside also the screen program of [AVATAR-SBC-VRX](https://github.com/Fire18Parrot/AVATAR-SBC-VRX) (GPL-2.0, with its source), cairo and other libraries, two fonts and BusyBox; the list is in each zip, folder `licenses` |
 | `source/v2/wtfos/` | programs of others, with their licences beside them: [wtfos-modloader](https://github.com/fpv-wtf/wtfos-modloader) (MIT), [dinit](https://github.com/davmac314/dinit) (Apache-2.0), [inih](https://github.com/benhoyt/inih) (BSD), BusyBox (GPL-2.0, [where its source is](source/v2/wtfos/BUSYBOX.txt)) |
 | `source/v2/src/sdrring.c`, `source/v2/bin/sdrring-emulator.ko` | GPL-2.0 |
 | `source/src/font.h` | drawn from DejaVu Sans, [source/FONT-LICENSE.txt](source/FONT-LICENSE.txt) |
@@ -27,6 +29,7 @@ The emulator's setup downloads the Android 9 system image (FPV Goggles V2: Andro
 
 - HDZero (Divimath) for their open goggles program
 - gehee and the fpvOS makers for kestrel-gnd, fpvOS and ar_libre
+- Fire18Parrot for AVATAR-SBC-VRX, whose screen program runs in its own emulator here
 - Walksnail-Open, whose documents our Walksnail notes are based on
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and its documents, and LAP87 for the Goggles 2 proposal
 - toolya (https://toolya.dev) and natartos by grom-labs, on which Tinkerglass is based

@@ -1,6 +1,6 @@
 # Goggles of Freedom: emulators and tools
 
-**Emulators:** a pretend pair of goggles on your computer: DJI Goggles 3, Goggles 2, N3, Integra and [FPV Goggles V2](#fpv-goggles-v2-new), and [HDZero and Ascent goggles](#hdzero-and-ascent-goggles-new). Try a mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
+**Emulators:** a pretend pair of goggles on your computer: DJI Goggles 3, Goggles 2, N3, Integra and [FPV Goggles V2](#fpv-goggles-v2-new), and [HDZero and Ascent goggles](#hdzero-and-ascent-goggles-new). Also an open [Avatar receiver](#avatar-sbc-vrx-receiver-new-first-version). Try a mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
 
 **Tools:** [Black Hole Tools](Black%20Hole%20Tools/) and the [Goggles Input Analyzer](Goggles%20Input%20Analyzer/) for recordings, logs and antennas, [further down](#tools).
 
@@ -103,6 +103,19 @@ Emulators of the goggles themselves, running their own open programs:
 ![A real recording from a small analog drone in both emulators](source/brand-goggles/christmas-tree.png)
 
 The picture is a real analog recording, decoded on a computer and shown with `live file`. [Try it with the sample video](Sample%20video/).
+
+### AVATAR-SBC-VRX receiver (new, first version)
+
+[AVATAR-SBC-VRX](https://github.com/Fire18Parrot/AVATAR-SBC-VRX) by Fire18Parrot is a free, open receiver for Walksnail Avatar and analog video on a small computer board. This emulator runs its real screen program, unchanged: menu, flight display and picture placing, without the board.
+
+![The receiver's menu, and a real analog recording as its picture](source/brand-goggles/avatar-sbc-overview.png)
+
+[Windows](AVATAR-SBC-VRX%20Receiver/AVATAR-SBC-VRX%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](AVATAR-SBC-VRX%20Receiver/AVATAR-SBC-VRX%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](AVATAR-SBC-VRX%20Receiver/README.md)
+
+- **This is not the menu of Walksnail's own goggles.** That one is closed.
+- **No radio:** signal, binding and channels show made-up values. Nothing is received or decoded. No recording.
+- You can change the menu's code and run your own build in it.
+- Slow: 5 to 8 pictures a second. Tested on Linux only, **not yet on a real Windows PC.**
 
 ### HDZero, Avatar and Ascent signals (Goggles 3)
 

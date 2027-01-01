@@ -3,7 +3,7 @@ import json, os, re, shlex, shutil, socket, subprocess, sys, tarfile, tempfile, 
 WIN = os.name == 'nt' or bool(os.environ.get('HZ_AS_WINDOWS')); MAC = sys.platform == 'darwin' or bool(os.environ.get('HZ_AS_MAC'))
 HERE = os.path.dirname(os.path.abspath(__file__)); DISKS = os.path.join(HERE, 'disks')
 def word(f, d): p = os.path.join(HERE, f); return open(p).read().strip() if os.path.exists(p) else d
-UPDATE = word('UPDATE', '1'); MODELS = {'goggle': 'HDZero Goggle', 'goggle2': 'HDZero Goggle 2', 'boxpro': 'HDZero BoxPro', 'ascent': 'Ascent Goggles'}
+UPDATE = word('UPDATE', '1'); MODELS = {'goggle': 'HDZero Goggle', 'goggle2': 'HDZero Goggle 2', 'boxpro': 'HDZero BoxPro', 'ascent': 'Ascent Goggles', 'avatar-sbc': 'AVATAR-SBC-VRX receiver'}
 KEYS = dict(UP='up', DOWN='down', LEFT='left', RIGHT='right', OK='ret', PRESS='ret', SPACE='spc', BUTTON='spc', RECORD='spc', BACK='esc', PAIR='l')
 
 def qemu():
@@ -16,8 +16,8 @@ def window_kind():
     h = subprocess.run([qemu(), '-display', 'help'], capture_output=True, text=True).stdout.split(); return 'cocoa' if 'cocoa' in h else 'sdl' if 'sdl' in h or 'gtk' not in h else 'gtk'
 CAREFUL = False
 def native(model):
-    """a Mac with an Apple chip can run the Ascent's programs on its own processor. HDZero's are 32-bit, which it can't"""
-    if not MAC or CAREFUL or model != 'ascent': return False
+    """a Mac with an Apple chip can run the Ascent's and the AVATAR-SBC-VRX's programs on its own processor. HDZero's are 32-bit, which it can't"""
+    if not MAC or CAREFUL or model not in ('ascent', 'avatar-sbc'): return False
     try: return 'hvf' in subprocess.run([qemu(), '-accel', 'help'], capture_output=True, text=True).stdout.split() and ('HZ_AS_MAC' in os.environ or subprocess.run(['sysctl', '-n', 'hw.optional.arm64'], capture_output=True, text=True).stdout.strip() == '1')
     except OSError: return False
 def copy(a, b):

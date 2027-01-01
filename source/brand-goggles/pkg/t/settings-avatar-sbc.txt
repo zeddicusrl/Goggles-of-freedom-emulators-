@@ -1,0 +1,18 @@
+# The picture that arrives from the pretend drone:
+#   test            a made-up picture with a made-up flight display
+#   open58          the picture of Open58 (analog or HDZero): start Open58 and watch a channel
+#   window NAME     a window with NAME in its title, for example the app of a capture device
+#   screen          the whole main screen
+#   camera NAME     a capture device by its name (needs ffmpeg)
+#   file PATH       a video, over and over (needs ffmpeg)
+#   off             none
+live = test
+
+# The made-up flight display: on or off. Without this line it is on with the test picture only
+# osd = on
+
+# The board's temperature
+temp = 45
+
+# yes: a bigger window (needs a screen larger than 2400 x 1080), and slower
+big = no

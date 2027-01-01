@@ -29,10 +29,10 @@
 #include <time.h>
 #include <unistd.h>
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
-static hw_t *hw; static char model[16] = "goggle"; static int ascent;
+static hw_t *hw; static char model[16] = "goggle"; static int ascent, sbc;      /* ascent: also true for AVATAR-SBC-VRX, whose program works the same way: a screen with see-through dots, a d-pad */
 static void put(const char *p, const char *f, ...) { char b[256]; va_list a; va_start(a, f); int n = vsnprintf(b, sizeof b, f, a); va_end(a); int d = open(p, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666); if (d >= 0) { (void)!write(d, b, (size_t)n); close(d); } }
 static void *map(const char *p, size_t n) { int f = open(p, O_RDWR | O_CREAT | O_CLOEXEC, 0666); if (ftruncate(f, (off_t)n)) return 0; void *m = mmap(0, n, PROT_READ | PROT_WRITE, MAP_SHARED, f, 0); close(f); return m == MAP_FAILED ? 0 : m; }
-static void setup(void) { if (!(hw = map(HW_PATH, sizeof *hw))) exit(1); int f = open("/etc/model", O_RDONLY); if (f >= 0) { ssize_t n = read(f, model, sizeof model - 1); if (n > 0) { model[n] = 0; model[strcspn(model, "\n")] = 0; } close(f); } ascent = !strcmp(model, "ascent"); }
+static void setup(void) { if (!(hw = map(HW_PATH, sizeof *hw))) exit(1); int f = open("/etc/model", O_RDONLY); if (f >= 0) { ssize_t n = read(f, model, sizeof model - 1); if (n > 0) { model[n] = 0; model[strcspn(model, "\n")] = 0; } close(f); } sbc = !strcmp(model, "avatar-sbc"); ascent = sbc || !strcmp(model, "ascent"); }
 static int findblk(const char *serial, char *path) {
     for (int i = 0; i < 26; i++) { char p[64], n[32] = ""; snprintf(p, sizeof p, "/realsys/block/vd%c/serial", 'a' + i); int f = open(p, O_RDONLY | O_CLOEXEC); if (f < 0) continue; ssize_t k = read(f, n, sizeof n - 1); close(f); if (k < 0 || strncmp(n, serial, strlen(serial))) continue; sprintf(path, "/realdev/vd%c", 'a' + i); return 1; }
     return 0;
@@ -101,22 +101,24 @@ static void ev(int f, int type, int code, int v) { struct input_event e[2] = { {
 enum { A_UP, A_DOWN, A_PRESS, A_RIGHT, A_LEFTB, A_OK, A_BACK, A_PAIR, A_N };
 typedef struct { int x, y, w, h, act, key, key2; const char *t; } btn_t;
 static const btn_t HZ[] = { { 60, 60, 200, 62, A_UP, KEY_UP, 0, "Dial up" }, { 60, 130, 200, 76, A_PRESS, KEY_ENTER, KEY_KPENTER, "Press the dial" }, { 60, 214, 200, 62, A_DOWN, KEY_DOWN, 0, "Dial down" }, { 60, 300, 200, 56, A_RIGHT, KEY_SPACE, KEY_R, "Right button" }, { 0 } },
-    AS[] = { { 110, 48, 100, 58, A_UP, KEY_UP, 0, "Up" }, { 8, 112, 96, 66, A_LEFTB, KEY_LEFT, 0, "Left" }, { 110, 112, 100, 66, A_OK, KEY_ENTER, KEY_KPENTER, "OK" }, { 216, 112, 96, 66, A_RIGHT, KEY_RIGHT, 0, "Right" }, { 110, 184, 100, 58, A_DOWN, KEY_DOWN, 0, "Down" }, { 8, 256, 304, 50, A_BACK, KEY_ESC, KEY_BACKSPACE, "Back" }, { 8, 312, 148, 50, A_PRESS, KEY_SPACE, KEY_R, "Record" }, { 164, 312, 148, 50, A_PAIR, KEY_L, 0, "Pair" }, { 0 } };
+    AS[] = { { 110, 48, 100, 58, A_UP, KEY_UP, 0, "Up" }, { 8, 112, 96, 66, A_LEFTB, KEY_LEFT, 0, "Left" }, { 110, 112, 100, 66, A_OK, KEY_ENTER, KEY_KPENTER, "OK" }, { 216, 112, 96, 66, A_RIGHT, KEY_RIGHT, 0, "Right" }, { 110, 184, 100, 58, A_DOWN, KEY_DOWN, 0, "Down" }, { 8, 256, 304, 50, A_BACK, KEY_ESC, KEY_BACKSPACE, "Back" }, { 8, 312, 148, 50, A_PRESS, KEY_SPACE, KEY_R, "Record" }, { 164, 312, 148, 50, A_PAIR, KEY_L, 0, "Pair" }, { 0 } },
+    SB[] = { { 110, 48, 100, 58, A_UP, KEY_UP, 0, "Up" }, { 8, 112, 96, 66, A_LEFTB, KEY_LEFT, 0, "Left" }, { 110, 112, 100, 66, A_OK, KEY_ENTER, KEY_KPENTER, "OK" }, { 216, 112, 96, 66, A_RIGHT, KEY_RIGHT, 0, "Right" }, { 110, 184, 100, 58, A_DOWN, KEY_DOWN, 0, "Down" }, { 8, 256, 304, 50, A_BACK, KEY_ESC, KEY_BACKSPACE, "Back" }, { 8, 312, 304, 50, A_PRESS, KEY_SPACE, KEY_R, "Record" }, { 0 } };
 static const btn_t *B; static int held[8], sw, sh, pw, st; static double rdown; static volatile int redraw = 1; static cv_t strip;
 /* the Ascent's keys: millivolts on the key chip, as in fpvOS's bsp/ascent_panel.hpp (gnd401) */
 static const int AK[A_N] = { [A_UP] = 800, [A_DOWN] = 1600, [A_PRESS] = 400, [A_RIGHT] = 1200, [A_LEFTB] = 1000, [A_OK] = 1400, [A_BACK] = 600, [A_PAIR] = 1800 }; static double kdown; static int krel;
 static void akey(int mv) { const int w = ((mv * 256 + 1650) / 3300) << 4; hw->i2c[1][0x54][0] = (uint8_t)(w >> 8); hw->i2c[1][0x54][1] = (uint8_t)w; }
 static void act(int a, int v) {
+    if (sbc) { static const int K[A_N] = { KEY_UP, KEY_DOWN, KEY_RECORD, KEY_RIGHT, KEY_LEFT, KEY_ENTER, KEY_BACK, 0 }; ev(knob, EV_KEY, K[a], v); return; }
     if (ascent) { if (v) { akey(AK[a]); kdown = now(); krel = 0; } else krel = 1; return; }
     if (a == A_UP || a == A_DOWN) { if (v) ev(dial, EV_REL, REL_Y, a == A_UP ? -1 : 1); }
     else if (a == A_PRESS) ev(knob, EV_KEY, KEY_ENTER, v);
     else if (v) rdown = now(); else if (rdown > 0) { rdown = 0; say(1, 0x20, (uint8_t[]){ 0 }, 1); }
 }
-static const char *const *KEYS_; static const char *const KH[] = { "Keys", "", "Up, Down", "turn the dial", "Enter", "press the dial", "hold Enter", "menu / picture", "Space", "right button", "Ctrl+Alt+G", "free the mouse", "", "", "Mouse", "", "Wheel", "turn the dial", "Click", "the buttons", 0 }, *const KA[] = { "Keys", "", "Arrow keys", "move", "Enter", "OK", "Esc", "back", "Space", "record", "L", "pair", "Ctrl+Alt+G", "free the mouse", 0 };
+static const char *const *KEYS_; static const char *const KH[] = { "Keys", "", "Up, Down", "turn the dial", "Enter", "press the dial", "hold Enter", "menu / picture", "Space", "right button", "Ctrl+Alt+G", "free the mouse", "", "", "Mouse", "", "Wheel", "turn the dial", "Click", "the buttons", 0 }, *const KA[] = { "Keys", "", "Arrow keys", "move", "Enter", "OK", "Esc", "back", "Space", "record", "L", "pair", "Ctrl+Alt+G", "free the mouse", 0 }, *const KS[] = { "Keys", "", "Arrow keys", "move", "Enter", "OK, open menu", "Esc", "back", "Space", "record", "Ctrl+Alt+G", "free the mouse", 0 };
 static void strip_draw(void) {
     const float k = (float)strip.h / 720; const font_t *f = k > 1.3f ? &F25 : &F17; cv_t *c = &strip; for (int i = 0; i < c->w * c->h; i++) c->p[i] = 0xff24272bu;
 #define N(v) ((int)((float)(v) * k))
-    g_mid(c, f, N(160), N(18), ascent ? "Ascent goggles" : !strcmp(model, "boxpro") ? "HDZero BoxPro" : !strcmp(model, "goggle2") ? "HDZero Goggle 2" : "HDZero Goggle", 0xffffffffu);
+    g_mid(c, f, N(160), N(18), sbc ? "AVATAR-SBC-VRX" : ascent ? "Ascent goggles" : !strcmp(model, "boxpro") ? "HDZero BoxPro" : !strcmp(model, "goggle2") ? "HDZero Goggle 2" : "HDZero Goggle", 0xffffffffu);
     for (int i = 0; B[i].t; i++) { const btn_t *b = &B[i]; g_box(c, N(b->x), N(b->y), N(b->w), N(b->h), 14 * k, held[i] ? 0xffb08c00u : 0xff3b4046u); g_mid(c, f, N(b->x + b->w / 2), N(b->y + b->h / 2) - f->h / 2, b->t, 0xffffffffu); }
     int y = ascent ? 384 : 380; for (const char *const *s = KEYS_; *s; s += 2) { if (!**s) { y += 8; continue; } const int t = !*s[1]; g_text(c, f, N(16), N(y), s[0], t ? 0xffffcc00u : 0xffffffffu); g_text(c, f, N(140), N(y), s[1], 0xffb4bcc3u); y += 23; }
     static const char *const foot[] = { "This tests programs and menus.", "It has no radio and can't show", "heat. It is no proof that", "something is safe on real goggles." }; y = 626; for (int i = 0; i < 4; i++, y += 21) g_text(c, f, N(16), N(y), foot[i], 0xff8d959cu);
@@ -153,7 +155,7 @@ static void *live(void *a) {
         msg_t m; memcpy(&m, h, sizeof m); if (m.magic != 0x564c3347) { usleep(500000); continue; }
         if (m.kind == 1 && m.w >= 2 && m.h >= 2 && m.w <= 1920 && m.h <= 1080 && m.dw >= 2 && m.dh >= 2 && m.dw <= 1920 && m.dh <= 1080 && m.len == m.w * m.h * 3) {
             const uint32_t k = !pf; size_t n = (m.len + 4095) & ~4095ul, g = 0; while (g < n) { ssize_t r = pread(d, pic[k] + g, n - g, (off_t)((1 << 20) + g)); if (r <= 0) break; g += (size_t)r; } if (g < n) continue;
-            pw_[k] = (int)m.w; ph_[k] = (int)m.h; pdw[k] = (int)m.dw; pdh[k] = (int)m.dh; __sync_synchronize(); pf = k; have = 1; hw->signal = 1; last = now(); const uint32_t q = ++pn; for (int i = 0; i < 60 && (int32_t)(pdrawn - q) < 0; i++) usleep(2000);
+            pw_[k] = (int)m.w; ph_[k] = (int)m.h; pdw[k] = (int)m.dw; pdh[k] = (int)m.dh; __sync_synchronize(); pf = k; have = 1; hw->signal = 1; last = now(); hw->pics++; const uint32_t q = ++pn; for (int i = 0; i < 60 && (int32_t)(pdrawn - q) < 0; i++) usleep(2000);
         } else if (m.kind == 2) { have = 0; hw->signal = 0; pn++; }
         else if (now() - last > 5 && have) { have = 0; hw->signal = 0; pn++; }
     }
@@ -164,25 +166,32 @@ static void *live(void *a) {
 #define KEY_ 0x7f7f7fu                                       /* what the FPGA leaves out over video: the goggles' own background colour */
 #define MIX(p, q, t) ((((((p) & 0xff00ff) * (256 - (t)) + ((q) & 0xff00ff) * (t)) >> 8) & 0xff00ff) | (((((p) & 0xff00) * (256 - (t)) + ((q) & 0xff00) * (t)) >> 8) & 0xff00))
 static uint32_t vrow[2560];
+/* the picture's place in the window: in the middle, or where the program has put it. cx, cw: what is cut off at the sides */
+static void place(uint32_t k, int *X, int *Y, int *W, int *H, int *cx, int *cw) {
+    float x = (float)(1920 - pdw[k]) / 2, y = (float)(1080 - pdh[k]) / 2, w = (float)pdw[k], h = (float)pdh[k], l = 0, r = 1920;
+    if (sbc && hw->at[2] && hw->at[5]) { const float ax = (float)hw->at[0], ay = (float)hw->at[1], aw = (float)hw->at[2], ah = (float)hw->at[3], sx = (float)hw->at[4], sw_ = (float)hw->at[5]; l = ax; r = ax + aw;
+        if (hw->at[5] == 720) { const float f = aw / w > ah / h ? aw / w : ah / h; w *= f; h *= f; x = ax + (aw - w) / 2; y = ay + (ah - h) / 2; } else { const float f = aw / sw_; x = ax + (x / 1.5f - sx) * f; w = w / 1.5f * f; y = ay + y * ah / 1080; h = h * ah / 1080; } }      /* 720: an analog picture, which fills its place; what is too wide is cut off */
+    const float f = (float)pw / 1920; *X = (int)(x * f); *W = (int)(w * f); *Y = (int)(y * f); *H = (int)(h * f); *cx = (int)(l * f); *cw = (int)(r * f);
+}
 static void video_row(int y) {
-    const uint32_t k = pf; const int w = pw_[k], h = ph_[k], X = (1920 - pdw[k]) / 2 * pw / 1920, W = pdw[k] * pw / 1920, Y = (1080 - pdh[k]) / 2 * sh / 1080, H = pdh[k] * sh / 1080; memset(vrow, 0, (size_t)pw * 4);
+    int X, Y, W, H, cx, cw; const uint32_t k = pf; const int w = pw_[k], h = ph_[k]; place(k, &X, &Y, &W, &H, &cx, &cw); memset(vrow, 0, (size_t)pw * 4);
     if (y < Y || y >= Y + H || !W) return; int fy = (int)(((int64_t)(y - Y) * 2 + 1) * h * 128 / H) - 128; if (fy < 0) fy = 0; int a = fy >> 8, t = fy & 255; if (a >= h - 1) { a = h - 1; t = 0; }
     const uint8_t *p = pic[k] + (size_t)a * (size_t)w * 3, *q = t ? p + w * 3 : p; const int step = w * 65536 / W; int fx = step / 2 - 32768;
-    for (int x = 0; x < W && X + x < pw; x++, fx += step) { int f = fx < 0 ? 0 : fx, i = f >> 16, u = f >> 8 & 255; if (i >= w - 1) { i = w - 1; u = 0; } const uint8_t *c = p + i * 3, *e = q + i * 3; const int n = u ? 3 : 0;
+    for (int x = 0; x < W && X + x < cw; x++, fx += step) { if (X + x < cx) continue; int f = fx < 0 ? 0 : fx, i = f >> 16, u = f >> 8 & 255; if (i >= w - 1) { i = w - 1; u = 0; } const uint8_t *c = p + i * 3, *e = q + i * 3; const int n = u ? 3 : 0;
         uint32_t A = (uint32_t)(c[0] << 16 | c[1] << 8 | c[2]), C = (uint32_t)(e[0] << 16 | e[1] << 8 | e[2]); if (u) { uint32_t b = (uint32_t)(c[n] << 16 | c[n + 1] << 8 | c[n + 2]), g = (uint32_t)(e[n] << 16 | e[n + 1] << 8 | e[n + 2]); A = MIX(A, b, (uint32_t)u); C = MIX(C, g, (uint32_t)u); } vrow[X + x] = t ? MIX(A, C, (uint32_t)t) : A; }
 }
 static inline uint32_t over(uint32_t s, uint32_t v) {        /* one dot of the goggles over the video */
-    if (!hw->alpha) return (s & 0xffffff) == KEY_ ? v : s & 0xffffff; const uint32_t a = s >> 24; if (a == 255) return s & 0xffffff; if (!a) return v; return MIX(v, s, a + (a >> 7)); }
-static int alive(void) { static double at; static int r = 1; if (now() - at < 1) return r; at = now(); r = 0; DIR *d = opendir("/proc"); struct dirent *e; while (d && (e = readdir(d))) { if (*e->d_name < '1' || *e->d_name > '9') continue; char p[300], n[20] = ""; snprintf(p, sizeof p, "/proc/%s/comm", e->d_name); int f = open(p, O_RDONLY); if (f < 0) continue; (void)!read(f, n, sizeof n - 1); close(f); if (!strncmp(n, ascent ? "kestrel" : "HDZGOGGLE", 7)) { r = 1; break; } } if (d) closedir(d); return r; }
+    if (!hw->alpha) return (s & 0xffffff) == KEY_ ? v : s & 0xffffff; const uint32_t a = s >> 24; if (a == 255) return s & 0xffffff; if (!a) return v; if (hw->alpha == 2) { const uint32_t m = 256 - a - (a >> 7); return (s & 0xffffff) + ((((v & 0xff00ff) * m) >> 8) & 0xff00ff) + ((((v & 0xff00) * m) >> 8) & 0xff00); } return MIX(v, s, a + (a >> 7)); }
+static int alive(void) { static double at; static int r = 1; if (now() - at < 1) return r; at = now(); r = 0; DIR *d = opendir("/proc"); struct dirent *e; while (d && (e = readdir(d))) { if (*e->d_name < '1' || *e->d_name > '9') continue; char p[300], n[20] = ""; snprintf(p, sizeof p, "/proc/%s/comm", e->d_name); int f = open(p, O_RDONLY); if (f < 0) continue; (void)!read(f, n, sizeof n - 1); close(f); if (!strncmp(n, sbc ? "view\n" : ascent ? "kestrel" : "HDZGOGGLE", sbc ? 5 : 7)) { r = 1; break; } } if (d) closedir(d); return r; }
 static void panel(void) {
     int fb = -1; while ((fb = open("/realdev/fb0", O_RDWR)) < 0) usleep(100000);
     struct fb_var_screeninfo v; struct fb_fix_screeninfo fx; ioctl(fb, FBIOGET_VSCREENINFO, &v); ioctl(fb, FBIOGET_FSCREENINFO, &fx); ioctl(fb, FBIOPAN_DISPLAY, &v);
-    sw = (int)v.xres; sh = (int)v.yres; pw = sh * 16 / 9; if (pw > sw) pw = sw; st = sw - pw; B = ascent ? AS : HZ; KEYS_ = ascent ? KA : KH; if (st) strip = (cv_t){ malloc((size_t)st * (size_t)sh * 4), st, sh };
+    sw = (int)v.xres; sh = (int)v.yres; pw = sh * 16 / 9; if (pw > sw) pw = sw; st = sw - pw; B = sbc ? SB : ascent ? AS : HZ; KEYS_ = sbc ? KS : ascent ? KA : KH; if (st) strip = (cv_t){ malloc((size_t)st * (size_t)sh * 4), st, sh };
     uint8_t *m = calloc(1, fx.line_length * (size_t)sh), *ch = calloc(1, (size_t)sh + 1); uint32_t *s = map(FB_PATH, FB_LEN), *was = calloc(1, FB_LEN); uint32_t seen = hw->pushes, vs = pn; int lw = 0, vlast = -1, dead = 0; cv_t note = { malloc((size_t)pw * 60 * 4), pw, 60 };
     pthread_t t; pthread_create(&t, 0, inputs, 0); pthread_create(&t, 0, live, 0); if (!ascent) { pthread_create(&t, 0, receiver, (void *)0); pthread_create(&t, 0, receiver, (void *)1); pthread_create(&t, 0, flight, 0); }
     for (;;) {
-        const int src = hw->i2c[1][0x64][0x8c], on = ascent ? (int)hw->video : hw->i2c[1][0x64][0x20] && src && hw->pushes, pics = on && have && (ascent || src != 1 || tuned()), mode = on | pics << 1 | src << 2; const int d = now() > 12 && !alive();
-        const uint32_t n = hw->pushes, q = pn; int all = mode != vlast || (pics && q != vs) || d != dead || lw != (int)hw->w; if (n == seen && !all && !redraw) { usleep(4000); continue; } vlast = mode; vs = q; dead = d;
+        const int src = hw->i2c[1][0x64][0x8c], on = ascent ? (int)hw->video : hw->i2c[1][0x64][0x20] && src && hw->pushes, pics = on && have && (ascent || src != 1 || tuned()), mode = on | pics << 1 | src << 2; static uint32_t spot[6]; const int moved = sbc && memcmp(spot, (const void *)(uintptr_t)hw->at, sizeof spot); if (moved) memcpy(spot, (const void *)(uintptr_t)hw->at, sizeof spot); const int d = now() > 12 && !alive();
+        const uint32_t n = hw->pushes, q = pn; int all = moved || mode != vlast || (pics && q != vs) || d != dead || lw != (int)hw->w; if (n == seen && !all && !redraw) { usleep(4000); continue; } vlast = mode; vs = q; dead = d;
         const int w = hw->w ? (int)hw->w : 1920, h = hw->h ? (int)hw->h : 1080; if (n != seen || all) {
             static uint8_t diff[1300]; for (int y = 0; y < h; y++) { diff[y] = (uint8_t)(all || memcmp(s + y * w, was + y * w, (size_t)w * 4)); if (diff[y]) memcpy(was + y * w, s + y * w, (size_t)w * 4); } diff[h] = 0;
             const int step = w * 65536 / pw, own = w == pw && h == sh;
@@ -219,7 +228,7 @@ static void shell(void) {
 static void battery(double v) { hw->battery = (uint32_t)(v * 1000); const int n = (int)((v * 1000 - 270) / 6.5 + .5); hw->i2c[1][0x64][0x12] = (uint8_t)n; hw->i2c[1][0x64][0x13] = (uint8_t)(n >> 8); put("/run/battery", "%d\n", (int)(v * 1000)); put("/sys/class/hwmon/hwmon0/in0_input", "%d\n", (int)(v * 1000)); }
 static int set(int c, char **v) {
     if (c < 2) return 1; const int on = !strcasecmp(v[1], "on") || !strcasecmp(v[1], "yes"); setup();
-    if (!strcmp(v[0], "battery")) battery(atof(v[1])); else if (!strcmp(v[0], "osd")) hw->osd = (uint32_t)on; else if (!strcmp(v[0], "move")) hw->moving = (uint32_t)on; else if (!strcmp(v[0], "temp")) { put("/sys/class/hwmon/hwmon0/temp1_input", "%d\n", atoi(v[1]) * 1000); for (int i = 0; i < 4; i++) { char p[80]; snprintf(p, sizeof p, "/sys/bus/iio/devices/iio:device%d/in_voltage0_raw", i); put(p, "%d\n", atoi(v[1]) * 10); } }
+    if (!strcmp(v[0], "battery")) battery(atof(v[1])); else if (!strcmp(v[0], "osd")) hw->osd = (uint32_t)on; else if (!strcmp(v[0], "move")) hw->moving = (uint32_t)on; else if (!strcmp(v[0], "temp")) { put("/sys/class/hwmon/hwmon0/temp1_input", "%d\n", atoi(v[1]) * 1000); if (sbc) put("/sys/class/thermal/thermal_zone0/temp", "%d\n", atoi(v[1]) * 1000); for (int i = 0; i < 4; i++) { char p[80]; snprintf(p, sizeof p, "/sys/bus/iio/devices/iio:device%d/in_voltage0_raw", i); put(p, "%d\n", atoi(v[1]) * 10); } }
     else if (!strcmp(v[0], "channel")) { for (int i = 0; i < 20; i++) if (!strcasecmp(v[1], CN[i])) { hw->channel = CH[i]; hw->vtx = (uint32_t)i; return 0; } if (!strcasecmp(v[1], "any")) { hw->channel = 0; return 0; } return 1; } else return 1;
     return 0;
 }
@@ -238,13 +247,14 @@ static void init_(void) {
     put("/proc/sys/kernel/printk", "3 4 1 3"); setup(); hw->w = 1920; hw->h = 1080; hw->channel = CH[0]; hw->spi[6][0xff0] = 0x18;
     put("/dev/rtc", "");
     /* files of chips that have a driver of their own on the goggles */
-    RUN(0, "/bin/mkdir", "-p", "/sys/class/gpio", "/sys/class/sunxi_dump", "/sys/bus/iio/devices/iio:device0", "/sys/bus/iio/devices/iio:device1", "/sys/bus/iio/devices/iio:device2", "/sys/bus/iio/devices/iio:device3", "/sys/class/hwmon/hwmon0"); wait(0);
+    RUN(0, "/bin/mkdir", "-p", "/sys/class/gpio", "/sys/class/sunxi_dump", "/sys/bus/iio/devices/iio:device0", "/sys/bus/iio/devices/iio:device1", "/sys/bus/iio/devices/iio:device2", "/sys/bus/iio/devices/iio:device3", "/sys/class/hwmon/hwmon0", "/sys/class/thermal/thermal_zone0"); wait(0);
     static const int gp[] = { 128, 129, 130, 131, 132, 133, 134, 136, 224, 228, 258, 0 }; for (int i = 0; gp[i]; i++) { char p[80]; snprintf(p, sizeof p, "/sys/class/gpio/gpio%d", gp[i]); mkdir(p, 0755); strcat(p, "/value"); put(p, gp[i] == 136 ? "1\n" : "0\n"); strcpy(strrchr(p, '/'), "/direction"); put(p, "in\n"); } put("/sys/class/gpio/export", "");
     char *t[] = { "temp", "38" }; set(2, t); battery(8.0);
     char d[40]; if (findblk("APP", d) && mount(d, "/mnt/app", "ext4", MS_NOATIME, "")) printf("app disk: %m\n");
     if (findblk("SDCARD", d)) { struct stat s; stat(d, &s); mknod("/dev/mmcblk0", S_IFBLK | 0666, s.st_rdev); if (mount(d, "/mnt/extsd", "vfat", MS_NOATIME, "umask=0000")) printf("sd card: %m\n"); }
     if (findblk("SDFILES", d)) { RUN("/tmp/sdfiles.log", "/bin/tar", "-xof", d, "-C", "/mnt/extsd"); wait(0); }
-    if (ascent) { put("/sys/class/hwmon/hwmon0/name", "ar9311_temp\n"); }
+    if (sbc) { put("/sys/class/thermal/thermal_zone0/type", "cpul_thermal_zone\n"); static const int k[] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_BACK, KEY_RECORD, 0 }; knob = uinp("receiver buttons", 0, k); node("receiver buttons", 0); }
+    else if (ascent) { put("/sys/class/hwmon/hwmon0/name", "ar9311_temp\n"); }
     else { static const int k[] = { KEY_ENTER, 0 }; dial = uinp("goggles dial", 1, 0); knob = uinp("goggles button", 0, k); node("goggles dial", 0); node("goggles button", 1);
         for (int i = 0; i < 3; i++) { int a = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC); grantpt(a); unlockpt(a); struct termios r; tcgetattr(a, &r); cfmakeraw(&r); tcsetattr(a, TCSANOW, &r); char p[20]; snprintf(p, sizeof p, "/dev/ttyS%d", i + 1); (void)!symlink(ptsname(a), p); int keep = open(p, O_RDWR | O_NOCTTY | O_CLOEXEC); (void)keep; if (i < 2) uart[!i] = a; } }
     setenv("PATH", "/usr/local/bin:/bin:/sbin:/usr/bin:/usr/sbin", 1); setenv("HOME", "/root", 1);
