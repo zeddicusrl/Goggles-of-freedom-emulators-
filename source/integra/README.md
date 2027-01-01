@@ -73,7 +73,7 @@ New in Update 3. The pretend goggles can be plugged into a computer as a USB dev
 
 **Unplug your real goggles first**, so that an installer can't pick the wrong ones. The pretend ones show a serial number that begins with `EMULATOR`.
 
-- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3:0020`.
+- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3` (Goggles 2/Integra ADB mode is `2ca3:0021`).
 - **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. **Not tried on Windows yet.**
 - **Mac:** we know of no USB/IP program for it.
 

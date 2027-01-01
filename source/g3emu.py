@@ -101,7 +101,10 @@ class Emu:
         self.c = self._sock('c'); self.q = self._sock('q'); self.f = None; self.qf = self.q.makefile('r'); self.qf.readline(); self.qmp('qmp_capabilities'); self.up = False
         import videochip; self.chip = videochip.Chip(self._sock('v'))
         if self.usb and not self.cable:
-            import usbcable; k = {'g3': {}, 'n3': dict(device_id='zv300', firmware='01.00.1500', adb_command=None)}.get(MODEL, dict(device_id='zv901' if MODEL == 'integra' else 'zv900', firmware='01.11.0000' if MODEL == 'integra' else '01.14.0000', adb_command=None)); self.cable = usbcable.Cable(self._usb_end, NAME, serial='EMULATOR-' + MODEL.upper(), **k)
+            import usbcable; k = {'g3': {}, 'n3': dict(device_id='zv300', firmware='01.00.1500', adb_command=None), 'g2': dict(device_id='zv900', firmware='01.12.0000', adb_command=None), 'integra': dict(device_id='zv901', firmware='01.11.0000', adb_command=None)}[MODEL]
+            if MODEL == 'g2':
+                m = re.search(r'g3\.fw=([0-9.]+)', self.append); k['firmware'] = (m.group(1) if m else '01.12') + '.0000'
+            self.cable = usbcable.Cable(self._usb_end, NAME, serial='EMULATOR-' + MODEL.upper(), adb_pid=usbcable.PID_G2_ADB if MODEL in ('g2', 'integra') else usbcable.PID, **k)
         return self
     def _usb_end(self, name):
         """a new connection to a port of the running goggles, for the USB cable"""

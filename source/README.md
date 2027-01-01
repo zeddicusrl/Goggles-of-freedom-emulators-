@@ -118,7 +118,7 @@ New in Update 11. The pretend goggles can be plugged into a computer as a USB de
 
 **Unplug your real goggles first**, so that an installer can't pick the wrong ones. The pretend ones show a serial number that begins with `EMULATOR`.
 
-- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3:0020`.
+- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3` (Goggles 2/Integra ADB mode is `2ca3:0021`).
 - **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. **Not tried on Windows yet.**
 - **Mac:** we know of no USB/IP program for it.
 
@@ -181,6 +181,7 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
     tests/menus.py FOLDER PICTURES                       opens mods' menus and takes pictures
     tests/recorder.py, recorder_pick.py, replay.py       for the Black Hole Recorder mod
     tests/sdcard.py                                      a pretend SD card with a set speed; see the top of the file
+    tests/usbcable.py                                    USB/IP cable: descriptors, mode changes and the ADB tunnel (no root, no QEMU)
 
 `tools/mkrec.py` makes a test signal in Analog's recording format, `tools/iqconv.py` turns a recording from Open58 into it, and `tools/replay.py` plays a goggles video and its log back together. Replay folders and logs can hold serial numbers and pictures of your home: don't share them.
 `Emu(slow=True)` slows the clock inside down, so that Analog's picture from a recording is right, in slow motion.
