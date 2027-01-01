@@ -1,5 +1,7 @@
 # Goggles of Freedom: emulators and tools
 
+*No rush here. We go at the speed of discovery.*
+
 **Emulators:** a pretend pair of goggles on your computer: DJI Goggles 3, Goggles 2, N3, Integra and [FPV Goggles V2](#fpv-goggles-v2-new), and [HDZero and Ascent goggles](#hdzero-and-ascent-goggles-new). Also an open [Avatar receiver](#avatar-sbc-vrx-receiver-new-first-version). Try a mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
 
 **Tools:** [Black Hole Tools](Black%20Hole%20Tools/) and the [Goggles Input Analyzer](Goggles%20Input%20Analyzer/) for recordings, logs and antennas, [further down](#tools).
