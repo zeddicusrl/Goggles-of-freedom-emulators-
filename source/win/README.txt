@@ -85,6 +85,17 @@ New in Update 10: a mod that cancels large USB reads no longer crashes a Mac in 
 after a quick restart on Mac and Linux.
 
 
+BLUETOOTH CONTROLLERS (new in Update 13, NOT TRIED ON REAL WINDOWS YET)
+For mods that use a game controller over the goggles' Bluetooth, or that read DJI's controller. Three pretend controllers
+are near the goggles: an ELRS joystick, an Xbox controller and a plain gamepad. DJI's own controller is pretended too.
+Connect a real controller to this PC as usual, by cable or Bluetooth, and move a stick: it then moves all the pretend ones.
+Only its sticks and buttons go in, not its radio signal. Without one they move by themselves.
+In the black window:  controller  says what is going on,  controller still,  controller lx=50 a=1,  controller moving,
+controller away  and  back  (switched off and on),  controller forget  (they lose their pairing).
+An Xbox controller should fit at once. With others, sticks and buttons may be in another order.
+No real Bluetooth is involved: it says nothing about range, delay or pairing with a real controller.
+
+
 AS A USB DEVICE (new in Update 11, NOT TRIED ON REAL WINDOWS YET)
 The pretend goggles can show up on this PC as a plugged-in USB device, for installers such as Tinkerglass's web page.
 1. Unplug your real goggles, so that nothing can pick the wrong ones.
@@ -114,7 +125,8 @@ IN THE BLACK WINDOW you can type
 WHOSE IS WHAT
 Our own files: MIT licence, except emulator\g3install.py: AGPL-3.0-or-later (it follows Tinkerglass's installer),
 and the signal programs, see emulator\signals\README.txt (GPL-2.0 and AGPL-3.0-or-later).
-The sources of the programs inside the disks are in the folder "source".
+The sources of the programs inside the disks are in the folder "source". The Bluetooth tools are BlueZ 5.37 (GPL-2.0-or-later,
+source\src\bluez), strace is strace 6.12 (LGPL-2.1-or-later, source\src\strace).
 Downloaded from their makers, not in this zip: QEMU (GPL-2.0), Python, Android 9 system image from Google
 (https://developer.android.com/studio/terms), Ubuntu's kernel (GPL-2.0,
 https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166).

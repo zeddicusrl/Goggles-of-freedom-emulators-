@@ -73,14 +73,15 @@ class Emu:
         self.boots += 1; self.log = f'{self.w}/console.{self.boots}.log'
         t = self.t = tempfile.mkdtemp(prefix='g3')           # short paths for the sockets
         if WIN: ports = {}
-        for n in 'cqfvku' if WIN else '':                           # a free port each
+        for n in 'cqfvkup' if WIN else '':                           # a free port each
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
-        self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfvku'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
+        self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfvkup'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
         a = [qemu(), '-M', 'virt', '-cpu', 'host' if self.fast else cpu(), '-smp', '4', *(['-accel', 'hvf'] if self.fast else ['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', str(self.memory), '-kernel', f'{self.src}/kernel', '-nodefaults',
              '-append', f'root=/dev/vda ro rootfstype=ext4 init=/sbin/g3boot console=ttyAMA0 loglevel=5 panic=-1 security=selinux selinux=1 enforcing=0 fbcon=map:9 vt.global_cursor_default=0 g3.time={int(time.time())} ' + ('mem=2G ' + 'g3.slow=1 ' * bool(self.slow) if MODEL == 'v2' else '') + ('video=Virtual-1:%dx%d ' % self.size if MAC else '') + self.append,       # a Mac's window begins at 640 x 480 and would make the goggles' screen as small
              '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
              '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=f,{host("f")},server=on,wait=off', '-device', 'virtserialport,chardev=f,name=files', '-chardev', f'socket,id=v,{host("v")},server=on,wait=off', '-device', 'virtserialport,chardev=v,name=video', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
              '-device', 'virtio-gpu-pci,xres=%d,yres=%d' % self.size, '-device', 'virtio-keyboard-pci', *(['-device', 'virtio-tablet-pci'] if self.size[0] * 9 > self.size[1] * 16 else []), '-display', window_kind() + ',show-cursor=on' if self.window else 'none', '-name', f'{NAME} emulator - Update {UPDATE} (the picture takes a few seconds)']
+        if MODEL == 'g3': a += ['-chardev', f'socket,id=p,{host("p")},server=on,wait=off', '-device', 'virtserialport,chardev=p,name=pad']       # a real controller's sticks, controller.py
         if self.usb:                                            # the pretend USB cable, usbcable.py
             for n, name in ('k', 'cable'), ('u', 'usbadb'): a += ['-chardev', f'socket,id={n},{host(n)},server=on,wait=off', '-device', f'virtserialport,chardev={n},name={name}']
         if self.adb:
@@ -302,6 +303,8 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)').replace(' (Goggles 2 only)\n  cut', '\n  cut' if G2 else ' (Goggles 2 and Integra only)\n  cut')
 if MODEL != 'v2' and not os.path.isdir(os.path.join(HERE, 'signals')): HELP = '\n'.join(l for l in HELP.splitlines() if 'live hdzero' not in l and 'live openipc' not in l and 'live moonlight' not in l)
 if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  radio', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
+if MODEL == 'g3':
+    import controller; HELP += '\n' + controller.HELP
 def settings(path):
     """the file settings.txt: lines like  slow = yes"""
     try: t = open(path, encoding='utf-8-sig', errors='replace').read() if path else ''
@@ -359,6 +362,8 @@ def main():
         elif MAC: print('USB: a Mac has no program for this that we know of.')
         else: print(f'USB: to plug the goggles in, in another terminal:  sudo modprobe vhci-hcd; sudo python3 {shlex.quote(os.path.join(HERE, "usbcable.py"))} plug {at}')
     if MODEL != 'v2': L.start(o.live or s.get('live', 'off'))
+    C = controller.Controller(e) if MODEL == 'g3' else None
+    if C and s.get('controller', 'pc') == 'pc': C.start()
     on = [True]
     def watch():                                            # switched off with the Power button, or the window was closed
         while on[0]:
@@ -390,6 +395,10 @@ def main():
                 except (ImportError, ValueError, RuntimeError, OSError) as x:
                     print('Display test:', x)
             elif c == 'live' and MODEL == 'v2': print('The FPV Goggles V2 have no live picture from this computer. Put a radio-FREQUENCY.cs16 file into the folder files, see README.')
+            elif c == 'controller' and C:
+                if len(w) == 1: print(C.status())
+                elif w[1] == 'pc': C.start(); time.sleep(.3); print(C.status())
+                else: C.stop(); print('' if w[1] == 'off' else e.sh('g3pad ' + ' '.join(shlex.quote(x) for x in w[1:]))[1], end='')
             elif c == 'live' and len(w) == 1: print(L.status())
             elif c == 'live': L.start(l[5:])
             elif l == 'cut': on[0] = False; e.power_cut(); e.on().ready(); on[0] = True; threading.Thread(target=watch, daemon=True).start(); print('on again')

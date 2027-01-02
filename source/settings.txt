@@ -14,6 +14,9 @@ slow = no
 # Memory of the pretend goggles in MB. 512 gives as much in all as real Goggles 3 have. If a mod ends by itself or a picture never comes, try 2048.
 memory = 512
 
+# pc: a game controller on this computer moves the pretend Bluetooth controllers and DJI's pretend one (README, "Bluetooth controllers"). off: they move by themselves
+controller = pc
+
 # Live video in the goggles, shown where DJI's own live picture would be:
 #   open58          the picture of Open58 (analog or HDZero): start Open58 and watch a channel, it comes by itself
 #   window NAME     a window with NAME in its title, for example the app of an HDMI capture device
@@ -25,6 +28,7 @@ memory = 512
 #   avatar          the same for Avatar, by the mod Kookaburra
 #   ascent          the same for Ascent, by the fpvOS mod's receiver code
 #   openipc         a made-up OpenIPC signal on the pretend radio, channel 149: open the mod Falcon in the menu
+#   moonlight       a made-up Walksnail Moonlight VTX on the pretend radio: open the mod open-avatar in the menu. Needs slow = yes
 #   radio FILE      any recording (.iq, .cs16) on the pretend radio, for a mod that uses the goggles' own radio
 #   off             none
 # While the goggles run, type the same after the word live, for example:  live window OBS

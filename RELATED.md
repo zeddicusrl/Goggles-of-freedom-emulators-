@@ -26,6 +26,8 @@ As of 31 December 2026. Lots of people are at it. We read these pages; unless it
 ## Other mods and tools for DJI goggles
 
 - [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon) and [OpenIPC mabur](https://github.com/mikecarr/tinkerglass-mod-openipc-mabur) (both AGPL-3.0): OpenIPC video on Goggles 3. **Run here:** both start in the Goggles 3 emulator (Update 7) and show a made-up OpenIPC signal, in our own builds. mabur needs two more repositories to build, and we found no licence in them, so nothing of it is in here.
+- [Bluetooth controller mod](https://github.com/skermiebroTech/tinkerglass-mod-btcontroller-POC) (AGPL-3.0) by skermiebro: an ELRS radio or a gamepad on the goggles over Bluetooth, and DJI's controller read along. A proof of concept, for the bench. **Run here:** in the Goggles 3 emulator (Update 13) with pretend controllers.
+- [dji-fpv-rc-3](https://github.com/Riebart/dji-fpv-rc-3) by Riebart: what DJI's controller sends to the goggles, with readers for it. **Run here:** its readers, on the pretend controller.
 - [Tinker V2](https://github.com/neonlightzz/tinkerv2) (GPL-3.0): analog on the DJI FPV Goggles V2.
 - [Analog mod](https://github.com/tinkerglass-org/tinkerglass-mod-analog) (AGPL-3.0) and [Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link) (AGPL-3.0): analog with the goggles' own radio. **Run here:** the Analog mod, search and picture, on the pretend radio.
 - [Second Sight](https://github.com/earlynerd/second-sight) (MIT): a mod-friendly second system on the SD card.

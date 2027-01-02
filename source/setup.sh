@@ -23,6 +23,13 @@ get $M e5d6ee18f8bb4c84623c274c9c60b771704983e01865d7e58382a86b1f5d38f3 $U1/$M $
 X=linux-modules-extra-$V-$N; P=usbip-modules-$V.part; PC="curl -r 98268352-98345213"
 [ -f downloads/$P ] || for u in $U1/$X $U2/$X; do $PC -fsSL --retry 3 -o downloads/$P "$u" && break; done
 get $P c06182d4223cbf29274570cc41ea90f80e1568dc50f9f139befa0b350014dd31
+# the pretend Bluetooth: the kernel's own Bluetooth and its serial-line driver, two more pieces of the same package
+if [ $(cat MODEL) = g3 ]; then
+    BU=bluetooth-uart-$V.part; BR="curl -r 2616512-3000963"; BK=bluetooth-$V.part; KR="curl -r 107873984-108259065"
+    for p in "$BU|$BR" "$BK|$KR"; do [ -f downloads/${p%%|*} ] || for u in $U1/$X $U2/$X; do ${p#*|} -fsSL --retry 3 -o downloads/${p%%|*} "$u" && break; done; done
+    get $BU 0d3baabd874f12d6fc8a5e4c0c0a5e2e0be1b48cad6a2237f53cdd9a7fd55b4f
+    get $BK 9bc362442d5499858489c4e7aee5b13b9a011cb20ea41d8422c25539dcd4633f
+fi
 echo "unpacking"; rm -rf tmp/root tmp/vendor tmp/k tmp/a; mkdir -p tmp/k tmp/a
 ar p downloads/$I data.tar | tar -x -C tmp/k; ar p downloads/$M data.tar | tar -x -C tmp/k
 [ -f tmp/arm64-v8a/system.img ] || unzip -q -o downloads/$A arm64-v8a/system.img arm64-v8a/NOTICE.txt -d tmp
@@ -35,7 +42,14 @@ cp bin/g3boot $R/sbin/; G=$(cat MODEL); for f in g3init g3shell g3adbd g3usb g3p
 : > $R/system/lib/modules/order
 head -c 14455 downloads/$P > tmp/k/lib/modules/usbip-core.ko.zst; tail -c 25662 downloads/$P > tmp/k/lib/modules/vhci-hcd.ko.zst
 for m in usbip-core vhci-hcd virtio_dma_buf drm_shmem_helper virtio-gpu virtio_input; do f=$(find tmp/k/lib/modules -name "$m.ko.zst"); [ -n "$f" ] || continue; cp "$f" $R/system/lib/modules/; echo $m.ko.zst >> $R/system/lib/modules/order; done
+if [ $G = g3 ]; then      # Bluetooth, controllers, and DJI's program for its own controller: src/pad.c, src/btchip.c, src/bluez, strace
+    for f in g3pad hcitool hciconfig hciattach btmgmt strace; do cp bin/$f $R/system/bin/; chmod 755 $R/system/bin/$f; done; rm -f $R/system/bin/insmod; for f in insmod dji_gfsk_agent bt_light_bluez_app; do ln -s g3pad $R/system/bin/$f; done
+    printf "emulator stand-in for DJI's driver of the Bluetooth chip: insmod of this file makes /dev/ttyBT0\n" > $R/system/lib/modules/sprdbt_tty.ko;
+    for m in btbcm:0:13231 btintel:13824:29096 btqca:157696:17021 btrtl:194560:19486 hci_uart:304640:79812; do n=${m#*:}; tail -c +$((${n%:*} + 1)) downloads/$BU | head -c ${n#*:} > $R/system/lib/modules/${m%%:*}.ko.zst; done; cp downloads/$BK $R/system/lib/modules/bluetooth.ko.zst
+    for m in ecc ecdh_generic cmac; do cp "$(find tmp/k/lib/modules -name $m.ko.zst)" $R/system/lib/modules/; done; for m in ecc ecdh_generic cmac bluetooth btbcm btintel btqca btrtl hci_uart; do echo $m.ko.zst; done > $R/system/lib/modules/order-bt
+fi
 cp etc/init.rc etc/props etc/telemetry.csv $R/system/etc/g3/; cp MODEL $R/system/etc/g3/model
+[ $G != g3 ] || { sed -i '/^service dji_gfsk_agent/d' $R/system/etc/g3/init.rc; cat etc/init-bluetooth.rc >> $R/system/etc/g3/init.rc; }
 r=$R/system/etc/g3/radio; mkdir -p $r/root/sys/class/net/wlan0; cp etc/radio/* signals/avatar-tree.hevc $r/; ln -s /system/bin/g3radio $r/ip; ln -s /system/bin/g3radio $r/iwnpi; chmod 755 $r/sh
 F=$G; [ $G = integra ] && F=g2       # the Integra is built as Goggles 2: the same radio chip, screen and Android
 if [ $F = g2 ]; then cp etc/init-g2.rc $R/system/etc/g3/init.rc; cp etc/props-$G $R/system/etc/g3/props; cp bin/g2tools $R/sbin/busybox; rm -f $R/system/bin/runcon; cp bin/g2tools $R/system/bin/runcon; chmod 755 $R/sbin/busybox $R/system/bin/runcon
