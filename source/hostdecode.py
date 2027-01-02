@@ -162,7 +162,7 @@ def stream(live, rest):
             ff, '-nostdin', '-loglevel', 'error', '-probesize', '2048',
             '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1',
             '-f', 'hevc', '-i', '-', '-an', '-vf', 'scale=960:540',
-            '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'
+            '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-threads', '1', '-f', 'rawvideo', '-'
         ]
     with socket.socket() as server:
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

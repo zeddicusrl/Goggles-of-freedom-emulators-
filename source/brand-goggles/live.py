@@ -175,7 +175,7 @@ def video(live, args, what):
     ff = shutil.which('ffmpeg') or next((p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ffmpeg.exe'),) if os.path.isfile(p)), None)
     if not ff: raise Trouble('This needs ffmpeg. ' + ('In a new black window:  winget install Gyan.FFmpeg   then start the emulator again.' if WINDOWS else 'In a new Terminal window:  brew install ffmpeg   then start the emulator again.' if MAC else 'sudo apt install ffmpeg'))
     W, H = 1280, 720; f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30'
-    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-nostdin', *args, '-an', '-vf', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-nostdin', *args, '-an', '-vf', f, '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
     try:
         while True:

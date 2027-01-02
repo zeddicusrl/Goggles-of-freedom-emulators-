@@ -181,7 +181,7 @@ def video(live, args, what, feed=None, fast=False, source_rate=False):
         f = 'fps=30,' + f
     elif not feed and not source_rate:
         f += ',fps=30'
-    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, *(['-fps_mode', 'passthrough'] if source_rate else []), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
+    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, *(['-fps_mode', 'passthrough'] if source_rate else []), '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
     if feed: threading.Thread(target=feed, args=(p,), daemon=True).start()
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
     try:

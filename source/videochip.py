@@ -27,7 +27,8 @@ class Chip:
         ff = ffmpeg()
         if not ff: t = 'The mod wants to show video. That needs ffmpeg on this computer.'; print('\n[video] ' + t, flush=True); self.put(5, b=t.encode()); return
         f = 'hevc' if codec == 1 else 'h264'; aud = b'\0\0\0\1\x46\1\x50' if codec == 1 else b'\0\0\0\1\x09\xf0'      # "a new picture begins": so that the one before is not held back
-        p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-probesize', '32', '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1', '-f', f, '-i', '-', '-an', '-fps_mode', 'passthrough', '-vf', f'scale={w}:{h},format=nv12', '-f', 'rawvideo', '-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+        p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-probesize', '32', '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1', '-f', f, '-i', '-', '-an', '-fps_mode', 'passthrough', '-vf', f'scale={w}:{h},format=nv12', '-threads', '1', '-f', 'rawvideo', '-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+        # the second -threads 1 matters: without it ffmpeg keeps each finished picture until the next one comes
         n = w * h * 3 // 2; p.cv = threading.Condition(); p.over = False; p.todo = collections.deque(); p.held = 0; p.pts = collections.deque(); p.done = collections.deque(); p.free = [bytearray(HEAD.size + n) for _ in range(4)]      # done: at most 2 pictures wait, one is being sent, one is being filled
         def feed():
             while True:
