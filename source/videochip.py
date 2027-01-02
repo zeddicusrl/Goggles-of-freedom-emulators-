@@ -95,4 +95,9 @@ class Chip:
                         p.todo.append((b, pts)); p.held += n; self.most = max(self.most, len(p.todo)); p.cv.notify_all()
                 elif kind == 3: self.end(); self.put(3)
         except OSError: pass
-        finally: self.end()
+        finally:
+            self.end()
+            if self.m:                                          # let go of the file: Windows deletes none that is in use
+                m, self.m = self.m, None
+                try: o = m.obj; m.release(); o.close()
+                except BufferError: pass
