@@ -44,7 +44,7 @@ Set `usb = yes` in `settings.txt`, and the computer sees a pair of goggles on US
 | [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass)'s web installer, built from source | installs, starts, and is back after a restart | no: stops at a step that needs a file of DJI's | not supported by it yet |
 | [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)'s PC helper, built from source | finds the goggles; no more was tried | not tried | not tried |
 
-- **Linux:** most kernels have what it needs (`vhci-hcd`). **Windows:** needs the driver [usbip-win2](https://github.com/vadimgrn/usbip-win2), by someone else. LAP87 got the cable part working in a Windows 11 virtual machine; **the full emulator has not been tried this way on Windows yet.** **Mac:** we know of no program for it.
+- **Linux:** most kernels have what it needs (`vhci-hcd`). **Windows:** needs the driver [usbip-win2](https://github.com/vadimgrn/usbip-win2), by someone else. LAP87 ran the full Goggles 3 Update 12 emulator with `usb = yes` in a Windows 11 virtual machine (usbip-win2 0.9.8.1, platform-tools 37.0.3): it attached as stock `2ca3:0020`, DUML turned ADB on and `adb shell` worked. The full Goggles 2, N3 and Integra emulators have not been tried this way on Windows yet. **Mac:** we know of no program for it.
 - Unplug real goggles first. A good install here is no proof for real goggles.
 - [How to, and what is pretended](source/README.md#as-a-usb-device)
 
