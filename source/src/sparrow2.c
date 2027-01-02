@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/inotify.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/system_properties.h>
@@ -30,8 +31,8 @@
 #define DIR "/dev/g3/radio"
 #define VHCI "/dev/g3/realsys/devices/platform/vhci_hcd.0"
 #define RESET "/sys/class/gpio/gpio0/value"
-enum { OFF, ROM, FASTBOOT, STOCK, HOOKED };
-static const char *const LIFE[] = { "in reset", "boot ROM", "boot loader", "stock radio", "a mod's receiver" };
+enum { OFF, ROM, FASTBOOT, STOCK, HOOKED, OWN };
+static const char *const LIFE[] = { "in reset", "boot ROM", "boot loader", "stock radio", "a mod's receiver", "a mod's own radio program" };
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t cv;
 static int life, usb = -1, turn; static char doing[64];
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
@@ -39,9 +40,9 @@ static void say(const char *f, ...) { char b[300]; int n = snprintf(b, sizeof b,
 static void state(const char *f, ...) { char b[200]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a); int k = open(DIR "/.s", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644); if (k >= 0) { (void)!write(k, b, strlen(b)); close(k); rename(DIR "/.s", DIR "/state"); } }
 
 /* ---- the radio's memory: words by address ---- */
-#define CELLS 65536u
-static struct { uint32_t at, v; uint8_t used; } mem[CELLS]; static uint8_t *loaded; static uint32_t loaded_n;
-static uint32_t *cell(uint32_t a) { a &= ~3u; uint32_t h = (a * 2654435761u) >> 16; for (uint32_t i = 0; i < CELLS; i++, h = (h + 1) % CELLS) { if (!mem[h].used) { mem[h].used = 1; mem[h].at = a; mem[h].v = 0; } if (mem[h].at == a) return &mem[h].v; } return &mem[0].v; }
+static uint8_t *loaded; static uint32_t loaded_n; static struct page { uint32_t at; struct page *next; uint32_t w[1024]; } *pages[4096];
+static uint32_t *cell(uint32_t a) { const uint32_t n = a >> 12; struct page **p = &pages[n % 4096]; while (*p && (*p)->at != n) p = &(*p)->next; if (!*p) { *p = calloc(1, sizeof **p); (*p)->at = n; } return &(*p)->w[a >> 2 & 1023]; }
+static void forget(void) { for (int i = 0; i < 4096; i++) for (struct page *p; (p = pages[i]); free(p)) pages[i] = p->next; loaded_n = 0; }
 static void words(const uint32_t (*w)[2], int n) { for (int i = 0; i < n; i++) *cell(w[i][0]) = w[i][1]; }
 #define LOAD_AT 0x61128000u
 static uint8_t peek(uint32_t a) { if (a >= LOAD_AT && a - LOAD_AT < loaded_n) return loaded[a - LOAD_AT]; return (uint8_t)(*cell(a) >> 8 * (a & 3)); }
@@ -77,14 +78,14 @@ static struct box *take(int t, int ms) {
     pthread_mutex_lock(&mu); while (t == turn && !mail && !pthread_cond_timedwait(&cv, &mu, &s)) ; struct box *m = t == turn ? mail : NULL; if (m && !(mail = m->next)) mail_end = &mail; pthread_mutex_unlock(&mu); return m;
 }
 static size_t config(int l, uint8_t *o) {                 /* the configuration: one interface with two ends, or the radio's many */
-    const int many = l >= STOCK ? 12 : 1; size_t n = 9;
+    const int many = l >= STOCK && l != OWN ? 12 : 1; size_t n = 9;
     for (int i = 0; i < many; i++) {
         const uint8_t f[23] = { 9, 4, (uint8_t)i, 0, 2, 0xff, l == FASTBOOT ? 0x42 : 0xff, l == FASTBOOT ? 3 : 0xff, 0, 7, 5, (uint8_t)(0x81 + i), 2, 0, 2, 0, 7, 5, (uint8_t)(1 + i), 2, 0, 2, 0 }; memcpy(o + n, f, 23); n += 23;
     }
     const uint8_t c[9] = { 9, 2, (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)many, 1, 0, 0x80, 50 }; memcpy(o, c, 9); return n;
 }
 static void control(const struct pdu *p, uint32_t len) {
-    static const uint16_t ID[][2] = { { 0, 0 }, { 0x2ca3, 0x0040 }, { 0x18d1, 0xd00d }, { 0x2ca3, 0x1020 }, { 0x2ca3, 0x1020 } }; uint8_t o[1024] = { 0 }; size_t n = 0; int st = 0; const uint8_t *s = p->setup; const int l = life;
+    static const uint16_t ID[][2] = { { 0, 0 }, { 0x2ca3, 0x0040 }, { 0x18d1, 0xd00d }, { 0x2ca3, 0x1020 }, { 0x2ca3, 0x1020 }, { 0x1209, 0x5332 } }; uint8_t o[1024] = { 0 }; size_t n = 0; int st = 0; const uint8_t *s = p->setup; const int l = life;
     if (s[1] == 6 && s[3] == 1) { const uint8_t d[18] = { 18, 1, 0, 2, 0, 0, 0, 64, (uint8_t)ID[l][0], (uint8_t)(ID[l][0] >> 8), (uint8_t)ID[l][1], (uint8_t)(ID[l][1] >> 8), 0, 1, 0, 1, 0, 1 }; memcpy(o, d, n = 18); }
     else if (s[1] == 6 && s[3] == 2) n = config(l, o);
     else if (s[1] == 6 && s[3] == 3) { if (!s[2]) { memcpy(o, "\4\3\11\4", n = 4); } else { const char *t = "Emulator radio"; n = 2 + 2 * strlen(t); o[0] = (uint8_t)n; o[1] = 3; for (size_t i = 0; t[i]; i++) o[2 + 2 * i] = (uint8_t)t[i]; } }
@@ -122,7 +123,8 @@ static int plug(int l) {
 }
 
 /* ---- the boot loader's console ---- */
-static int tty = -1, slave = -1;
+static int tty = -1, slave = -1; static volatile int own; static double awake;      /* open-avatar: its own program starts; since when its first core runs */
+#define CORE 0x71200000u
 static void put(const char *f, ...) { char b[400]; va_list a; va_start(a, f); int n = vsnprintf(b, sizeof b, f, a); va_end(a); (void)!write(tty, b, (size_t)n); }
 static void *console(void *arg) {
     char l[256]; size_t n = 0; (void)arg;
@@ -130,9 +132,10 @@ static void *console(void *arg) {
         char c; if (read(tty, &c, 1) != 1) { usleep(100000); continue; } if (life != FASTBOOT) { n = 0; continue; }     /* on the goggles the running radio has its console elsewhere */
         if (c != '\r' && c != '\n') { if (n < sizeof l - 1) { l[n++] = c; put("%c", c); } continue; }
         l[n] = 0; n = 0; put("\r\n"); char w[8] = ""; unsigned a = 0, b = 0, d = 0; const int k = sscanf(l, "%7s %x %x %x", w, &a, &b, &d); pthread_mutex_lock(&mu);
-        if (k < 1) ; else if (!strcmp(w, "dw") && k > 2) { for (unsigned i = 0; i < b && i < 256; i += 4) { if (i % 16 == 0) put("%s0x%08x:", i ? "\r\n" : "", a + i); put(" %02x%02x%02x%02x", peek(a + i + 3), peek(a + i + 2), peek(a + i + 1), peek(a + i)); } put("\r\n"); }
-        else if (!strcmp(w, "mw") && k > 2) *cell(a) = b; else if (!strcmp(w, "mb") && k > 2) poke(a, (uint8_t)b);
-        else if (!strcmp(w, "mc") && k > 3 && d <= 0x20000) { for (unsigned i = 0; i < d; i++) poke(b + i, peek(a + i)); } else put("unknown command\r\n");
+        if (awake && a == CORE) { const uint32_t v[4] = { 0x4c314650, 1, (uint32_t)((now() - awake) * 1000), 1 }; for (int i = 0; i < 4; i++) *cell(CORE + 4 * i) = v[i]; *cell(CORE + 0x2c) = 1; }
+        if (k < 1) ; else if (!strcmp(w, "chain")) own = 1; else if (!strcmp(w, "dw") && k > 2) { for (unsigned i = 0; i < b && i < 256; i += 4) { if (i % 16 == 0) put("%s0x%08x:", i ? "\r\n" : "", a + i); put(" %02x%02x%02x%02x", peek(a + i + 3), peek(a + i + 2), peek(a + i + 1), peek(a + i)); } put("\r\n"); }
+        else if (!strcmp(w, "mw") && k > 2) { *cell(a) = b; if (a == 0x4000107c && *cell(0x71000000)) awake = now(); } else if (!strcmp(w, "mb") && k > 2) poke(a, (uint8_t)b);
+        else if (!strcmp(w, "mc") && k > 3 && d <= 0x80000) { for (unsigned i = 0; i < d; i++) poke(b + i, peek(a + i)); } else put("unknown command\r\n");
         pthread_mutex_unlock(&mu); put("] ");
     }
 }
@@ -211,7 +214,8 @@ static void hooked(int t) {
     }
 }
 
-/* ---- the three lives, one after the other ---- */
+#include "moonlight.h"
+/* ---- the lives, one after the other ---- */
 static int rom(int t) {                                 /* 1 when the first boot loader is there */
     uint32_t want = 0, sum = 0, got = 0, add = 0; int step = 0; uint32_t w = 0;
     while (t == turn) {
@@ -226,7 +230,7 @@ static int rom(int t) {                                 /* 1 when the first boot
 static int fastboot(int t) {                            /* 1 when the radio starts */
     uint32_t want = 0, got = 0; put("\r\nemulator boot loader\r\n] ");
     while (t == turn) {
-        struct box *m = take(t, 1000); if (!m) continue; m->b[m->len] = 0; const char *c = (const char *)m->b; int go = 0;
+        struct box *m = take(t, 200); if (own) { free(m); return 2; } if (!m) continue; m->b[m->len] = 0; const char *c = (const char *)m->b; int go = 0;
         if (want) { const uint32_t k = m->len < want - got ? m->len : want - got; memcpy(loaded + got, m->b, k); if ((got += k) == want) { pthread_mutex_lock(&mu); loaded_n = got; pthread_mutex_unlock(&mu); want = 0; give(t, 1, "OKAY", 4); } }
         else if (!strncmp(c, "download:", 9)) { want = (uint32_t)strtoul(c + 9, NULL, 16); got = 0; char r[20]; if (!want || want > 1 << 24) { want = 0; give(t, 1, "FAILsize", 8); } else { loaded_n = 0; loaded = realloc(loaded, want); snprintf(r, sizeof r, "DATA%08x", want); give(t, 1, r, 12); } }
         else if (!strncmp(c, "flash:", 6)) { const char *n = c + 6; if (!strcmp(n, "modem-sparrow-ap")) { pthread_mutex_lock(&mu); words(FIRMWARE, sizeof FIRMWARE / sizeof *FIRMWARE); pthread_mutex_unlock(&mu); go = peek(0x6110bcc9) != 0x57; } else if (!strcmp(n, "modem-sparrow-dsp")) go = peek(0x6110bcca) == 6; if (!loaded_n) give(t, 1, "FAILno data", 11); else give(t, 1, "OKAY", 4); }
@@ -241,11 +245,11 @@ static volatile int resets;
 static void *lives(void *arg) {
     (void)arg; int next = STOCK, seen = resets;
     for (;;) {
-        if (seen != resets || !pin()) { unplug(); life = OFF; seen = resets; state("%s\n", LIFE[0]); while (!pin()) usleep(20000); usleep(250000); if (seen != resets) continue; next = ROM; pthread_mutex_lock(&mu); memset(mem, 0, sizeof mem); loaded_n = 0; pthread_mutex_unlock(&mu); }
+        if (seen != resets || !pin()) { unplug(); life = OFF; seen = resets; state("%s\n", LIFE[0]); while (!pin()) usleep(20000); usleep(250000); if (seen != resets) continue; next = ROM; pthread_mutex_lock(&mu); own = 0; awake = 0; forget(); pthread_mutex_unlock(&mu); }
         if (plug(next)) { sleep(2); continue; } const int t = turn; int r; if (seen != resets) continue;
         if (next == ROM) { r = rom(t); if (seen != resets) continue; next = r == 2 ? STOCK : r ? FASTBOOT : ROM; usleep(100000); }
-        else if (next == FASTBOOT) { r = fastboot(t); if (seen != resets) continue; if (r) { const int hook = *cell(0x898) == (HOOK | 1) && *cell(HOOK); say("the radio starts %s", hook ? "with a mod's receiver" : "without a hook"); next = hook ? HOOKED : STOCK; } usleep(100000); }
-        else if (next == HOOKED) hooked(t); else while (t == turn) { struct box *m = take(t, 5000); free(m); }
+        else if (next == FASTBOOT) { r = fastboot(t); if (seen != resets) continue; if (r == 2) { say("a mod starts its own radio program"); next = OWN; } else if (r) { const int hook = *cell(0x898) == (HOOK | 1) && *cell(HOOK); say("the radio starts %s", hook ? "with a mod's receiver" : "without a hook"); next = hook ? HOOKED : STOCK; } usleep(100000); }
+        else if (next == HOOKED) hooked(t); else if (next == OWN) bridge(t); else while (t == turn) { struct box *m = take(t, 5000); free(m); }
     }
 }
 int main(void) {

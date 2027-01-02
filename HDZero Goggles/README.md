@@ -1,5 +1,7 @@
 # HDZero Goggles emulator, Update 2
 
+![Windows real: yes](../source/tags/windows-real.svg) Update 2 ([what this tag means](../README.md#emulators))
+
 A pretend HDZero Goggle, Goggle 2 and BoxPro in a window on your computer. No goggles needed, and nothing is sent to real ones.
 
 ## What it is

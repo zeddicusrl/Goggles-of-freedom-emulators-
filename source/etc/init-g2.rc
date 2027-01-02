@@ -47,6 +47,6 @@ on property:sys.usb.config=rndis,mass_storage,bulk,acm
 on property:sys.usb.config=rndis,mass_storage,bulk,acm,adb
     write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"
     setprop sys.usb.state ${sys.usb.config}
-on property:sys.usb.config=acm,adb
+on property:sys.usb.config=uvc,bulk,adb
     write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"
     setprop sys.usb.state ${sys.usb.config}

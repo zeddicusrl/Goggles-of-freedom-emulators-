@@ -38,6 +38,8 @@ New zips are installed at the next start. The mods are there about a minute afte
 
 For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install files, then `python3 tests/start.py good FILES` installs them, restarts twice and holds BACK at power-on.
 
+**New in Update 12 (Goggles 3):** Walksnail Avatar with the mod open-avatar, on the pretend radio: `live moonlight`, [below](#live-video).
+
 **New in Update 11 (Goggles 3):** the goggles can be plugged into a computer as a USB device. Tinkerglass's web installer installs over it. See [As a USB device](#as-a-usb-device).
 
 **New in Update 10 (Goggles 3):**
@@ -108,7 +110,9 @@ What it doesn't test: the mods' radio part, the programs they run on the radio's
 - `live openipc`: a made-up OpenIPC signal on channel 149 (5745 MHz). Put [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon)'s zip and a Tinkerglass newer than 0.4.0 into `mods`, have ffmpeg on this computer, then in the goggles: More, Falcon, OK. BACK ends it.
 - `live radio FILE`: any recording on the pretend radio, `.iq` or `.cs16`, on the frequency it was recorded on. For an analog one: More, Analog FPV, OK, let it search, pick the channel it found. `python3 tools/mkrec.py test.iq` (Linux) makes a test signal on R3.
 
-It goes 30 to 90 times slower than real. A search takes about half a minute. If it finds nothing, search again: some waits in the mods are too short for a slow computer.
+- `live moonlight` (new in Update 12): a made-up Walksnail Moonlight VTX for [open-avatar](https://github.com/Rockthecasbahh/open-avatar). Put its zip and a Tinkerglass newer than 0.4.0 into `mods`, have ffmpeg on this computer and `slow = yes` in `settings.txt`, then in the goggles: More, open-avatar, Start. The mod loads its own radio program, scans, calls the VTX, links, changes to the 40 MHz channel and shows a Christmas tree, about ten times slower than real. `live off` switches the VTX off, and `live moonlight` on again. To leave the mod, hold BACK, or type `hold BACK 10`. Binding can't be tried: the goggles get a VTX that is bound already.
+
+The first two go 30 to 90 times slower than real. A search takes about half a minute. If it finds nothing, search again: some waits in the mods are too short for a slow computer.
 
 **What this is, honestly:** with `open58`, `window`, `screen` and `camera` the computer receives and decodes, and the goggles only show the finished picture, close to real time. A mod in the goggles is not tested by that. Of HDZero, only the picture comes over, not the flight data that Open58 draws on top; `live window Open58` should bring that too (not tried). With `live signal`, a real recording of an analog drone was decoded by the Analog mod in the goggles. Tried with made-up signals: analog 18, HDZero 11, a video file 25 to 29 pictures a second. Not yet tried on real Windows or with a real adapter plugged in. The emulator only receives.
 
@@ -118,8 +122,8 @@ New in Update 11. The pretend goggles can be plugged into a computer as a USB de
 
 **Unplug your real goggles first**, so that an installer can't pick the wrong ones. The pretend ones show a serial number that begins with `EMULATOR`.
 
-- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3:0020`.
-- **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. **Not tried on Windows yet.**
+- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3` (Goggles 2/Integra ADB mode is `2ca3:0021`).
+- **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. LAP87 plugged the cable part, with a small stand-in for the emulator, into a Windows 11 virtual machine (usbip-win2 0.9.8.1): Windows showed the goggles as working and adb's first message came through. A clean Windows PC may also need the ADB/WinUSB driver. **The full emulator has not been tried this way on Windows yet.**
 - **Mac:** we know of no USB/IP program for it.
 
 They come as new ones do, with adb off, and an installer turns it on. Tried on a Linux test computer, 1 January 2027:
@@ -181,13 +185,14 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
     tests/menus.py FOLDER PICTURES                       opens mods' menus and takes pictures
     tests/recorder.py, recorder_pick.py, replay.py       for the Black Hole Recorder mod
     tests/sdcard.py                                      a pretend SD card with a set speed; see the top of the file
+    tests/usbcable.py                                    USB/IP cable: descriptors, mode changes and the ADB tunnel (no root, no QEMU)
 
 `tools/mkrec.py` makes a test signal in Analog's recording format, `tools/iqconv.py` turns a recording from Open58 into it, and `tools/replay.py` plays a goggles video and its log back together. Replay folders and logs can hold serial numbers and pictures of your home: don't share them.
 `Emu(slow=True)` slows the clock inside down, so that Analog's picture from a recording is right, in slow motion.
 
 ## Licences
 
-- `signals/` has its own list (`signals/README.txt`): `signal-hdzero` and `openipc-tx` are GPL-2.0, `ascent-tx` and `ascent-rx` are AGPL-3.0-or-later, and so are `src/signals/ascent-*.c` and `ar8030_burst_test_data.c`.
+- `signals/` has its own list (`signals/README.txt`): `signal-hdzero` and `openipc-tx` are GPL-2.0, `ascent-tx`, `ascent-rx` and `moonlight-tx` are AGPL-3.0-or-later, and so are `src/signals/ascent-*.c`, `moonlight-tx.c`, the folder `open-avatar` and `ar8030_burst_test_data.c`.
 - `native/` (decoders you build for this computer): `iq.cpp`, `iqp.h`, `channel.h` (with [fpvDROID](https://github.com/Auburn/fpvDROID)) and `stream.cpp` (with [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)) are GPL-2.0-only, text in `signals/LICENSE-GPL-2.0.txt`. `native/tg_link.py` is AGPL-3.0-or-later. The rest of `native/` is MIT.
 - Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
 - Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).

@@ -101,7 +101,10 @@ class Emu:
         self.c = self._sock('c'); self.q = self._sock('q'); self.f = None; self.qf = self.q.makefile('r'); self.qf.readline(); self.qmp('qmp_capabilities'); self.up = False
         import videochip; self.chip = videochip.Chip(self._sock('v'))
         if self.usb and not self.cable:
-            import usbcable; k = {'g3': {}, 'n3': dict(device_id='zv300', firmware='01.00.1500', adb_command=None)}.get(MODEL, dict(device_id='zv901' if MODEL == 'integra' else 'zv900', firmware='01.11.0000' if MODEL == 'integra' else '01.14.0000', adb_command=None)); self.cable = usbcable.Cable(self._usb_end, NAME, serial='EMULATOR-' + MODEL.upper(), **k)
+            import usbcable; k = {'g3': {}, 'n3': dict(device_id='zv300', firmware='01.00.1500', adb_command=None), 'g2': dict(device_id='zv900', firmware='01.12.0000', adb_command=None), 'integra': dict(device_id='zv901', firmware='01.11.0000', adb_command=None)}[MODEL]
+            if MODEL == 'g2':
+                m = re.search(r'g3\.fw=([0-9.]+)', self.append); k['firmware'] = (m.group(1) if m else '01.12') + '.0000'
+            self.cable = usbcable.Cable(self._usb_end, NAME, serial='EMULATOR-' + MODEL.upper(), adb_pid=usbcable.PID_G2_ADB if MODEL in ('g2', 'integra') else usbcable.PID, **k)
         return self
     def _usb_end(self, name):
         """a new connection to a port of the running goggles, for the USB cable"""
@@ -292,11 +295,12 @@ HELP = '''  tap                      a tap on the touchpad, or OK
                            and each with a recording: live hdzero FILE.cs16
   live avatar-pc           Avatar decoded by this computer instead of the mod, after building native/; also: live ascent-pc
   live openipc             a made-up OpenIPC signal on the pretend radio, for the mod Falcon; live radio FILE: any recording
+  live moonlight           a made-up Walksnail Moonlight VTX on the pretend radio, for the mod open-avatar (slow = yes)
   radio                    what the pretend radio does; radio help says more (Goggles 2 only)
   cut                      pulls the battery and puts it back
   off                      switches off
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)').replace(' (Goggles 2 only)\n  cut', '\n  cut' if G2 else ' (Goggles 2 and Integra only)\n  cut')
-if MODEL != 'v2' and not os.path.isdir(os.path.join(HERE, 'signals')): HELP = '\n'.join(l for l in HELP.splitlines() if 'live hdzero' not in l and 'live openipc' not in l)
+if MODEL != 'v2' and not os.path.isdir(os.path.join(HERE, 'signals')): HELP = '\n'.join(l for l in HELP.splitlines() if 'live hdzero' not in l and 'live openipc' not in l and 'live moonlight' not in l)
 if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  radio', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
 def settings(path):
     """the file settings.txt: lines like  slow = yes"""

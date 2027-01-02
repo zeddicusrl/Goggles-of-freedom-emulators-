@@ -73,8 +73,8 @@ New in Update 3. The pretend goggles can be plugged into a computer as a USB dev
 
 **Unplug your real goggles first**, so that an installer can't pick the wrong ones. The pretend ones show a serial number that begins with `EMULATOR`.
 
-- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3:0020`.
-- **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. **Not tried on Windows yet.**
+- **Linux:** in a second terminal `sudo modprobe vhci-hcd`, then the `usbcable.py plug` line that the start prints. Ctrl+C takes them out. To use them without root, add a udev rule for `2ca3` (Goggles 2/Integra ADB mode is `2ca3:0021`).
+- **Windows:** install [usbip-win2](https://github.com/vadimgrn/usbip-win2) yourself (a driver by someone else, for Windows 10 1903 or newer; its maker recommends a restore point first, and USB devices restart while it installs). After that the emulator plugs itself in. LAP87 plugged the cable part, with a small stand-in for the emulator, into a Windows 11 virtual machine (usbip-win2 0.9.8.1): Windows showed the goggles as working and adb's first message came through. A clean Windows PC may also need the ADB/WinUSB driver. **The full emulator has not been tried this way on Windows yet.**
 - **Mac:** we know of no USB/IP program for it.
 
 They come with adb already on, which is simpler than on real ones. Tried on a Linux test computer, 1 January 2027: the computer sees them, and Google's adb opens a shell and copies files both ways. Tinkerglass's web installer went through on our Goggles 3 emulator; **it has not been tried on these**, and its public version only knows the Goggles 3 and N3.

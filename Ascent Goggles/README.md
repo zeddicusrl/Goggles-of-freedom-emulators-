@@ -1,5 +1,7 @@
 # Ascent Goggles emulator, Update 1
 
+![Windows real: yes](../source/tags/windows-real.svg) Update 1 ([what this tag means](../README.md#emulators))
+
 Pretend Caddx Ascent goggles with fpvOS in a window on your computer. No goggles needed, and nothing is sent to real ones.
 
 ## What it is

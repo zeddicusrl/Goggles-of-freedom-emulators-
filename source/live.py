@@ -256,7 +256,7 @@ def flight(live, rest):
     source(live, rest)
 
 
-SOURCES = {'flight': flight, 'iq': iq, 'receiver': receiver, 'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'file-rate': lambda l, r: file(l, r, True), 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}, **{n + '-pc': on_pc(n) for n in ('avatar', 'ascent')}}
+SOURCES = {'flight': flight, 'iq': iq, 'receiver': receiver, 'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'file-rate': lambda l, r: file(l, r, True), 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'moonlight', 'radio')}, **{n + '-pc': on_pc(n) for n in ('avatar', 'ascent')}}
 class Live:
     """One source at a time. The goggles see a pretend disk (served to QEMU as NBD, on this computer only): reading its beginning waits for the next message, and they
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
@@ -386,7 +386,7 @@ class Live:
         """open58 | window NAME | ... | off"""
         name, _, rest = line.strip().partition(' '); name = name.lower(); rest = rest.strip(); self.stop()
         if name in ('', 'off', 'no'): self.what = ''; return
-        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: flight udp PORT, flight replay FILE, open58, window NAME, screen, camera NAME, file PATH, file-rate PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, avatar-pc, ascent-pc, openipc, radio FILE, off'); return
+        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: flight udp PORT, flight replay FILE, open58, window NAME, screen, camera NAME, file PATH, file-rate PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, avatar-pc, ascent-pc, openipc, moonlight, radio FILE, off'); return
         if name in ('window', 'file', 'file-rate') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
         self.streaming = name in ("iq", "receiver") or (name == "flight" and rest.startswith(("fpv ", "fpv-raw ")))

@@ -4,7 +4,7 @@ own one (modules usbip-core and vhci-hcd), on Windows https://github.com/vadimgr
   python3 usbcable.py plug [HOST[:PORT]]      plugs it in and keeps it plugged when the goggles change their USB mode (Linux: as root; Windows: needs usbip-win2)
 In here: no DJI software. The answers on DJI's own interface are ours, made from what Tinkerglass's public source expects to read (host/core/src/duml.ts and usb.ts)."""
 import os, queue, shutil, socket, struct, subprocess, sys, threading, time
-BUS, VID, PID = '1-1', 0x2ca3, 0x0020
+BUS, VID, PID, PID_G2_ADB = '1-1', 0x2ca3, 0x0020, 0x0021      # Goggles 2/Integra root ADB (uvc,bulk,adb)
 CRC8 = [0] * 256; CRC16 = [0] * 256
 for _i in range(256):
     _a = _b = _i
@@ -31,10 +31,10 @@ def mode_of(state):
 
 class Device:
     """descriptors and the requests on endpoint 0"""
-    def __init__(self, mode, product, serial='EMULATOR'):
-        self.mode = mode; self.bcd, self.ifs = MODES[mode]; self.names = ['', 'emulator', product, serial] + [i['name'] for i in self.ifs]; self.config = 0
+    def __init__(self, mode, product, serial='EMULATOR', pid=PID):
+        self.mode = mode; self.pid = pid; self.bcd, self.ifs = MODES[mode]; self.names = ['', 'emulator', product, serial] + [i['name'] for i in self.ifs]; self.config = 0
         self.ins = {i['in_']: i for i in self.ifs if i['in_']}; self.outs = {i['out']: i for i in self.ifs if i['out']}
-    def device(self): return struct.pack('<BBHBBBBHHHBBBB', 18, 1, 0x200, 0, 0, 0, 64, VID, PID, self.bcd, 1, 2, 3, 1)
+    def device(self): return struct.pack('<BBHBBBBHHHBBBB', 18, 1, 0x200, 0, 0, 0, 64, VID, self.pid, self.bcd, 1, 2, 3, 1)
     def configuration(self, speed=2):
         b = b''
         for k, i in enumerate(self.ifs):
@@ -77,8 +77,8 @@ def exact(s, n):
 
 class Cable:
     """joins one USB/IP client with the goggles. connect(name) gives a new connection to one of the emulator's ports ('cable' and 'usbadb')"""
-    def __init__(self, connect, product='Goggles 3', device_id='zv902', firmware='01.00.1600', adb_command=100, port=3240, say=print, serial='EMULATOR-G3'):
-        self.connect, self.product, self.xml, self.cmd, self.say = connect, product, f'<?xml version="1.0"?><dji><device id="{device_id}" formal="{firmware}"/></dji>'.encode(), adb_command, say
+    def __init__(self, connect, product='Goggles 3', device_id='zv902', firmware='01.00.1600', adb_command=100, port=3240, say=print, serial='EMULATOR-G3', adb_pid=PID):
+        self.connect, self.product, self.xml, self.cmd, self.say, self.adb_pid = connect, product, f'<?xml version="1.0"?><dji><device id="{device_id}" formal="{firmware}"/></dji>'.encode(), adb_command, say, adb_pid
         self.mode, self.serial = None, serial; self.lock = threading.RLock(); self.client = None; self.guest = None; self.on = True; self.srv = None
         for p in (port, *range(port + 1, port + 10)):
             s = socket.socket()
@@ -118,10 +118,10 @@ class Cable:
             except OSError: return
             threading.Thread(target=self._hello, args=(s,), daemon=True).start()
     def _record(self, d):
-        return struct.pack('>256s32sIIIHHHBBBBBB', b'/sys/devices/pretend/usb1/1-1', BUS.encode(), 1, 2, 3, VID, PID, d.bcd, 0, 0, 0, 1, 1, len(d.ifs))
+        return struct.pack('>256s32sIIIHHHBBBBBB', b'/sys/devices/pretend/usb1/1-1', BUS.encode(), 1, 2, 3, VID, d.pid, d.bcd, 0, 0, 0, 1, 1, len(d.ifs))
     def _hello(self, s):
         try:
-            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); s.settimeout(10); v, op, _ = struct.unpack('>HHI', exact(s, 8)); m = self.mode; d = Device(m, self.product, self.serial) if m else None
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); s.settimeout(10); v, op, _ = struct.unpack('>HHI', exact(s, 8)); m = self.mode; d = Device(m, self.product, self.serial, self.adb_pid if m == 'adb' else PID) if m else None
             if op == 0x8005:
                 if self.client: d = None                     # taken, so nothing to offer
                 s.sendall(struct.pack('>HHII', 0x111, 5, 0, 1 if d else 0) + (self._record(d) + b''.join(bytes([i['cls'], i['sub'], i['proto'], 0]) for i in d.ifs) if d else b'')); s.close(); return
