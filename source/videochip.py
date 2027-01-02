@@ -4,49 +4,83 @@ HEAD = struct.Struct('<4sIIIQII'); MAGIC = b'G3VC'
 def ffmpeg():
     h = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ffmpeg.exe'); return shutil.which('ffmpeg') or (h if os.path.isfile(h) else None)
 class Chip:
-    """reads one connection until it closes"""
-    def __init__(self, sock): self.s = sock; self.p = None; self.lock = threading.Lock(); self.pictures = 0; threading.Thread(target=self.run, daemon=True).start()
+    """reads one connection until it closes. Three threads beside it while a video runs: one feeds ffmpeg, one takes its pictures, one sends them.
+    So the goggles can always hand over new video, as with the real chip, even while they are slow to fetch pictures. Then the older waiting picture is left out (self.skipped)"""
+    def __init__(self, sock): self.s = sock; self.p = None; self.lock = threading.Lock(); self.pictures = self.skipped = self.most = 0; threading.Thread(target=self.run, daemon=True).start()
     def get(self, n):
-        b = bytearray()
-        while len(b) < n:
-            d = self.s.recv(min(1 << 20, n - len(b)))
-            if not d: raise OSError('closed')
-            b += d
-        return bytes(b)
+        b = bytearray(n); v = memoryview(b); at = 0
+        while at < n:
+            k = self.s.recv_into(v[at:], min(1 << 20, n - at))
+            if not k: raise OSError('closed')
+            at += k
+        return b
     def put(self, kind, w=0, h=0, pts=0, b=b''):
         with self.lock: self.s.sendall(HEAD.pack(MAGIC, kind, w, h, pts, len(b), 0) + b)
     def end(self):
         p, self.p = self.p, None
-        if p: p.kill(); p.wait(); self.t.join(5)
+        if p:
+            with p.cv: p.over = True; p.cv.notify_all()
+            p.kill(); p.wait(); [t.join(5) for t in p.ts]
     def begin(self, w, h, codec):
-        self.end(); ff = ffmpeg(); self.wait = collections.deque(); self.told = False
-        if not ff: self.told = True; t = 'The mod wants to show video. That needs ffmpeg on this computer.'; print('\n[video] ' + t, flush=True); self.put(5, b=t.encode()); return
-        f = 'hevc' if codec == 1 else 'h264'; self.aud = b'\0\0\0\1\x46\1\x50' if codec == 1 else b'\0\0\0\1\x09\xf0'      # "a new picture begins": so that the one before is not held back
-        p = self.p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-probesize', '32', '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1', '-f', f, '-i', '-', '-an', '-fps_mode', 'passthrough', '-vf', f'scale={w}:{h},format=nv12', '-f', 'rawvideo', '-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
-        def pictures():
-            n = w * h * 3 // 2; b = bytearray()
+        self.end()
+        if not (0 < w <= 4096 and 0 < h <= 2160 and w % 2 == h % 2 == 0): self.put(5, b=b'a picture size that this video chip does not know'); return
+        ff = ffmpeg()
+        if not ff: t = 'The mod wants to show video. That needs ffmpeg on this computer.'; print('\n[video] ' + t, flush=True); self.put(5, b=t.encode()); return
+        f = 'hevc' if codec == 1 else 'h264'; aud = b'\0\0\0\1\x46\1\x50' if codec == 1 else b'\0\0\0\1\x09\xf0'      # "a new picture begins": so that the one before is not held back
+        p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-probesize', '32', '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1', '-f', f, '-i', '-', '-an', '-fps_mode', 'passthrough', '-vf', f'scale={w}:{h},format=nv12', '-f', 'rawvideo', '-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+        n = w * h * 3 // 2; p.cv = threading.Condition(); p.over = False; p.todo = collections.deque(); p.held = 0; p.pts = collections.deque(); p.done = collections.deque(); p.free = [bytearray(HEAD.size + n) for _ in range(4)]      # done: at most 2 pictures wait, one is being sent, one is being filled
+        def feed():
             while True:
-                d = p.stdout.read(n - len(b))
-                if not d: return
-                b += d
-                if len(b) < n: continue
-                while len(self.wait) > 1 and time.time() - self.wait[0][1] > 1: self.wait.popleft()      # pieces that gave no picture
-                pts = self.wait.popleft()[0] if self.wait else 0; self.pictures += 1
-                try: self.put(4, w, h, pts, bytes(b))
+                with p.cv:
+                    while not p.todo and not p.over: p.cv.wait()
+                    if p.over: return
+                    b, pts = p.todo.popleft(); p.held -= len(b); p.pts.append((pts, time.time())); p.cv.notify_all()
+                try: [self.all(p, x) for x in (b, aud)]
+                except (OSError, ValueError):
+                    if p.over: return
+                    try: self.put(5, b=b'ffmpeg ended')
+                    except OSError: pass
+                    return
+        def pictures():
+            b = p.free.pop()
+            while True:
+                v = memoryview(b)[HEAD.size:]; at = 0
+                while at < n:
+                    k = p.stdout.readinto(v[at:])
+                    if not k: return
+                    at += k
+                with p.cv:
+                    while len(p.pts) > 1 and time.time() - p.pts[0][1] > 1: p.pts.popleft()      # pieces that gave no picture
+                    pts = p.pts.popleft()[0] if p.pts else 0; self.pictures += 1; HEAD.pack_into(b, 0, MAGIC, 4, w, h, pts, n, 0)
+                    if len(p.done) > 1: p.free.append(p.done.popleft()); self.skipped += 1
+                    p.done.append(b); b = p.free.pop(); p.cv.notify_all()
+        def send():
+            while True:
+                with p.cv:
+                    while not p.done and not p.over: p.cv.wait()
+                    if p.over: return
+                    b = p.done.popleft()
+                try:
+                    with self.lock: self.s.sendall(b)
                 except OSError: return
-                b = bytearray()
-        self.t = threading.Thread(target=pictures, daemon=True); self.t.start(); print(f'\n[video] A mod shows {"H.265" if codec == 1 else "H.264"} video, {w} x {h}. This computer decodes it in the place of the goggles\' video chip.', flush=True)
+                with p.cv: p.free.append(b)
+        p.ts = [threading.Thread(target=f, daemon=True) for f in (feed, pictures, send)]; self.p = p; [t.start() for t in p.ts]
+        print(f'\n[video] A mod shows {"H.265" if codec == 1 else "H.264"} video, {w} x {h}. This computer decodes it in the place of the goggles\' video chip.', flush=True)
+    @staticmethod
+    def all(p, b):
+        v = memoryview(b)
+        while v: v = v[p.stdin.write(v):]
     def run(self):
         try:
             while True:
                 m, kind, w, h, pts, n, codec = HEAD.unpack(self.get(HEAD.size))
                 if m != MAGIC or n > 1 << 24: return
-                b = self.get(n)
+                b = self.get(n); p = self.p
                 if kind == 1: self.begin(w, h, codec)
-                elif kind == 2 and self.p:
-                    self.wait.append((pts, time.time()))
-                    try: self.p.stdin.write(b + self.aud)
-                    except OSError: self.put(5, b=b'ffmpeg ended')
+                elif kind == 2 and p:
+                    with p.cv:
+                        while p.held > 1 << 25 and not p.over and p.poll() is None: p.cv.wait(.5)      # 32 MB behind: only then the goggles have to wait
+                        p.todo.append((b, pts)); p.held += n; self.most = max(self.most, len(p.todo)); p.cv.notify_all()
                 elif kind == 3: self.end(); self.put(3)
         except OSError: pass
         finally: self.end()
