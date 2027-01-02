@@ -24,7 +24,7 @@ The newest version for each pair of DJI goggles, each in its own folder:
 
 | | Windows | Ran on a real Windows PC | Mac (new) | Linux | Version | How to |
 |---|---|---|---|---|---|---|
-| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2012.zip) | ![Windows real: yes](source/tags/windows-real.svg) Update 12 | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2012.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2012.zip) | Update 12: [Walksnail Avatar with open-avatar](#walksnail-avatar-with-open-avatar-new-in-goggles-3-update-12) on the pretend radio. Since Update 11: shows up as a [USB device](#plug-the-pretend-goggles-into-a-computer-new), so that installers can be practised. Since Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
+| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2013.zip) | ![Windows real: an older update](source/tags/windows-real-older.svg) Update 12 | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2013.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2013.zip) | Update 13: [Bluetooth controllers](#bluetooth-controllers-new-in-goggles-3-update-13), pretend ones and your own. Since Update 12: [Walksnail Avatar with open-avatar](#walksnail-avatar-with-open-avatar-new-in-goggles-3-update-12) on the pretend radio. Since Update 11: shows up as a [USB device](#plug-the-pretend-goggles-into-a-computer-new), so that installers can be practised. Since Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
 | [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%2010.zip) | ![Windows real: an older update](source/tags/windows-real-older.svg) Update 7 | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%2010.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%2010.zip) | Update 10, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video, pretend radio with the raw samples of four antennas (by Naco), flight data and camera from tgemu | [readme](source/g2/README.md) |
 | [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%204.zip) | ![Windows real: an older update](source/tags/windows-real-older.svg) Update 3 | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%204.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video | [readme](source/n3/README.md) |
 | [Goggles Integra](Goggles%20Integra/) (new, first version) | [Windows](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Windows%20-%20Update%203.zip) | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | [Mac](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); pretend radio (also four antennas, by Naco), live video; for people who port mods, no mod tried in it yet | [readme](source/integra/README.md) |
@@ -69,6 +69,17 @@ Mods that receive with the goggles' own radio can now run from start to picture.
 - **Pretended:** the radio and the signal. What a mod loads into the radio's own processor is only counted, never run. So it says nothing about range, heat or a wrong radio image.
 - **Slow motion:** 30 to 90 times slower than real.
 - **Not tested:** this on real Windows, real OpenIPC recordings. Short raw ones would help. [Notes](source/SIGNAL-NOTES.md)
+
+### Bluetooth controllers (new in Goggles 3 Update 13)
+
+For mods that use a game controller over the goggles' own Bluetooth, or that read DJI's controller. The pretend goggles get a Bluetooth chip with three pretend controllers near it: an ELRS joystick, an Xbox controller and a plain gamepad. DJI's own controller is pretended too.
+
+![skermiebro's controller mod in the emulator, with the pretend ELRS joystick](source/bluetooth-controller.png)
+
+- **Your own controller moves them:** connect it to the computer as usual, by cable or Bluetooth, start the emulator, move a stick. Windows and Linux. Without one they move by themselves, or type `controller lx=50 a=1`.
+- **Runs here:** [skermiebro's controller mod](https://github.com/skermiebroTech/tinkerglass-mod-btcontroller-POC), a proof of concept: it searches, pairs and shows the sticks. Also [Riebart's readers](https://github.com/Riebart/dji-fpv-rc-3) of DJI's controller.
+- **Pretended:** the chip and the controllers. Nothing is sent over the air, so it says nothing about range, delay, or pairing with a real controller.
+- **Not tested:** a real controller on the computer (only a made-up one), real Windows, a comparison with real goggles. [How it works](source/README.md#bluetooth-controllers)
 
 ### Walksnail Avatar with open-avatar (new in Goggles 3 Update 12)
 
@@ -207,6 +218,7 @@ Passed on a real Windows 11 PC on 1 January 2027, one run of about 3.5 minutes w
 
 | Update | On a real Windows PC | Result |
 |---|---|---|
+| Goggles 3 Update 13 | ![Windows real: older](source/tags/windows-real-older.svg) Update 12 | |
 | Goggles 2 Update 10 | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | |
 | Goggles N3 Update 4 | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | |
 | Goggles Integra Update 3 | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | |
@@ -224,7 +236,7 @@ About the finished tests above:
 - **A mod that works here is not proven safe on real goggles.** A mod that fails here is a good reason not to install it.
 - There is no real radio and no Wi-Fi chip. On Goggles 3 the radio and the video chip are pretended (your computer decodes the video). Heat can't be shown.
 - Everything is several times slower than on real goggles.
-- Six of the emulators ran for an hour on a real Windows PC, some in an older version than here. [Results and speeds](#real-windows-pc-what-ran-and-how-fast). Goggles 3 Update 12 had a short run there. The newest Goggles 2, N3, Integra and AVATAR-SBC zips were only tried on Linux.
+- Six of the emulators ran for an hour on a real Windows PC, some in an older version than here. [Results and speeds](#real-windows-pc-what-ran-and-how-fast). Goggles 3 Update 12 had a short run there. The newest Goggles 3, Goggles 2, N3, Integra and AVATAR-SBC zips were only tried on Linux.
 - Goggles 2, N3 and Integra were never compared with real ones. Their readmes say what is confirmed and by whom.
 
 The emulators' code is in [source](source/); [WORKING-ON-IT.md](source/WORKING-ON-IT.md) says how to change it and make new zips.
