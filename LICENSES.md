@@ -18,6 +18,8 @@
 | `AVATAR-SBC-VRX Receiver/` | our files MIT and GPL-2.0; inside also the screen program of [AVATAR-SBC-VRX](https://github.com/Fire18Parrot/AVATAR-SBC-VRX) (GPL-2.0, with its source), cairo and other libraries, two fonts and BusyBox; the list is in each zip, folder `licenses` |
 | `source/v2/wtfos/` | programs of others, with their licences beside them: [wtfos-modloader](https://github.com/fpv-wtf/wtfos-modloader) (MIT), [dinit](https://github.com/davmac314/dinit) (Apache-2.0), [inih](https://github.com/benhoyt/inih) (BSD), BusyBox (GPL-2.0, [where its source is](source/v2/wtfos/BUSYBOX.txt)) |
 | `source/v2/src/sdrring.c`, `source/v2/bin/sdrring-emulator.ko` | GPL-2.0 |
+| `source/src/bluez/` and, built from it, `hcitool`, `hciconfig`, `hciattach`, `btmgmt` in `source/bin/` | the needed part of [BlueZ](http://www.bluez.org) 5.37, GPL-2.0-or-later and LGPL-2.1-or-later, [text](source/src/bluez/COPYING); two small changes of ours are marked "emulator:" |
+| `source/bin/strace` | [strace](https://strace.io) 6.12, LGPL-2.1-or-later, unchanged; [where its source is](source/src/strace/build.sh) |
 | `source/src/font.h` | drawn from DejaVu Sans, [source/FONT-LICENSE.txt](source/FONT-LICENSE.txt) |
 | `Goggles 3/`, `Goggles 2/`, `Goggles N3/`, `Goggles Integra/`, `FPV Goggles V2/` | the same files, packed; the licences are inside each zip |
 | `Black Hole Tools/` | MIT, except `recorder/` |
@@ -43,6 +45,7 @@ The emulator's setup downloads the Android 9 system image (FPV Goggles V2: Andro
 - [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv), the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) and [fpvDROID](https://github.com/Auburn/fpvDROID), whose decoders and test signals the emulator uses
 - [open-avatar](https://github.com/Rockthecasbahh/open-avatar) by Rockthecasbahh and contributors, from whose public source our pretend radio learned how the mod's radio program talks
 - [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon) by djedenn, whose OpenIPC link code our made-up signal uses, and [OpenIPC mabur](https://github.com/mikecarr/tinkerglass-mod-openipc-mabur) by mikecarr, which was a second check of it (none of it is in here)
+- skermiebro (9dtr) for the [controller mod](https://github.com/skermiebroTech/tinkerglass-mod-btcontroller-POC) and its notes on the goggles' Bluetooth, and Riebart for [the format of DJI's controller](https://github.com/Riebart/dji-fpv-rc-3): our pretend ones follow what they found out (none of their code is in here)
 - MH1412 and RUB-SysSec, whose public recordings were used for checking (not included)
 
 Written with the help of Claude and ChatGPT.

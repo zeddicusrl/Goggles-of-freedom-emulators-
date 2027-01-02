@@ -1,0 +1,7 @@
+service g3pad /system/bin/g3pad radio
+service g3bt /system/bin/g3pad chip
+    oneshot
+    disabled
+service bt_light_bluez_app /system/bin/bt_light_bluez_app
+    oneshot
+service dji_gfsk_agent /system/bin/dji_gfsk_agent

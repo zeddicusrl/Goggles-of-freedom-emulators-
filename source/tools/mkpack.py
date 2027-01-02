@@ -10,14 +10,15 @@ def extents(path, img):
 def sha(b): return hashlib.sha256(b).hexdigest()
 setup = open('setup.sh').read(); V = re.search(r'\bV=(\S+);', setup)[1]; N = f'generic_{V}.166_arm64.deb'; U = ['https://ports.ubuntu.com/ubuntu-ports/pool/main/l/linux/', 'http://snapshot.ubuntu.com/ubuntu/20261229T000000Z/pool/main/l/linux/']
 V2 = open('MODEL').read().strip() == 'v2'; AT = 0 if V2 else 1 << 20      # where the file system starts in Google's image
-sums = dict(re.findall(r'get \$(\w) (\w{64})', open('v2/setup.sh').read() if V2 else setup)); A = 'armeabi-v7a-23_r06.zip' if V2 else 'arm64-v8a-28_r02.zip'; ABI = 'armeabi-v7a' if V2 else 'arm64-v8a'; I = f'linux-image-unsigned-{V}-{N}'; M = f'linux-modules-{V}-{N}'
+sums = dict(re.findall(r'get \$(\w+) (\w{64})', open('v2/setup.sh').read() if V2 else setup)); A = 'armeabi-v7a-23_r06.zip' if V2 else 'arm64-v8a-28_r02.zip'; ABI = 'armeabi-v7a' if V2 else 'arm64-v8a'; I = f'linux-image-unsigned-{V}-{N}'; M = f'linux-modules-{V}-{N}'
 P = {'downloads': {'android': dict(name=A, sha256=sums['A'], member=ABI + '/system.img', urls=['https://dl.google.com/android/repository/sys-img/android/' + A]),
                    'kernel': dict(name=I, sha256=sums['I'], urls=[u + I for u in U]), 'modules': dict(name=M, sha256=sums['M'], urls=[u + M for u in U])}, 'parts': [], 'disks': []}
 img = 'disks/system.img'; sysb = bytearray(open(img, 'rb').read()); G = f'tmp/{ABI}/system.img'; g = open(G, 'rb')
 debs = {'modules': open('downloads/' + M, 'rb').read()}
-if not V2:      # two small modules out of a 123 MB package: only their bytes
-    R = re.search(r'curl -r (\d+)-(\d+)', setup); X = f'linux-modules-extra-{V}-{N}'; Q = f'usbip-modules-{V}.part'
-    P['downloads']['usbip'] = dict(name=Q, sha256=sums['P'], range=[int(R[1]), int(R[2])], urls=[u + X for u in U]); debs['usbip'] = open('downloads/' + Q, 'rb').read()
+if not V2:      # small modules out of a 123 MB package: only their bytes
+    X = f'linux-modules-extra-{V}-{N}'; R = [(r'PC="curl -r (\d+)-(\d+)', 'usbip', f'usbip-modules-{V}.part', 'P')]
+    if open('MODEL').read().strip() == 'g3': R += [(r'BR="curl -r (\d+)-(\d+)', 'btuart', f'bluetooth-uart-{V}.part', 'BU'), (r'KR="curl -r (\d+)-(\d+)', 'bt', f'bluetooth-{V}.part', 'BK')]
+    for rx, k, q, v in R: m = re.search(rx, setup); P['downloads'][k] = dict(name=q, sha256=sums[v], range=[int(m[1]), int(m[2])], urls=[u + X for u in U]); debs[k] = open('downloads/' + q, 'rb').read()
 def part(name, src, where):
     """where(file offset, length) -> offset in the source, or None for a hole there"""
     size, ex = extents(name, img); pieces, check, at = [], [], 0; whole = b''

@@ -38,6 +38,8 @@ New zips are installed at the next start. The mods are there about a minute afte
 
 For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install files, then `python3 tests/start.py good FILES` installs them, restarts twice and holds BACK at power-on.
 
+**New in Update 13 (Goggles 3):** pretend Bluetooth with three pretend controllers, and DJI's own controller, for controller mods. A controller on your computer can move them. See [Bluetooth controllers](#bluetooth-controllers).
+
 **New in Update 12 (Goggles 3):** Walksnail Avatar with the mod open-avatar, on the pretend radio: `live moonlight`, [below](#live-video).
 
 **New in Update 11 (Goggles 3):** the goggles can be plugged into a computer as a USB device. Tinkerglass's web installer installs over it. See [As a USB device](#as-a-usb-device).
@@ -134,6 +136,28 @@ They come as new ones do, with adb off, and an installer turns it on. Tried on a
 
 **What it is not:** only what an installer needs is there, not the goggles' network, SD card or serial port over USB. The answers on DJI's own interface are ours, made from what Tinkerglass's public source reads, and never compared with real goggles. An install that works here is no proof that it works on real goggles. The pipes in place of the kernel's USB files are an idea from [tgemu](https://github.com/tinkerglass-org/tgemu). Code: `usbcable.py`, `src/usb.c`.
 
+## Bluetooth controllers
+
+New in Update 13 (Goggles 3). For mods that talk to a game controller over the goggles' own Bluetooth, or that read DJI's controller. The goggles get a pretend Bluetooth chip, and three pretend controllers are near them:
+
+| Name | Like | Traps it has |
+|---|---|---|
+| ELRS Joystick | an ExpressLRS radio as a Bluetooth joystick | no report ID |
+| Xbox Wireless Controller | an Xbox controller with Bluetooth LE | its reports have an ID, which Bluetooth LE doesn't send along with the sticks |
+| BLE Gamepad | a plain gamepad | random address, another report ID |
+
+DJI's own controller is pretended too: `dji_gfsk_agent` runs and sends what the real one sends, and `/dev/slave_nrf52810_rx` gives about 200 records a second.
+
+**Move them.** Connect a controller to this computer as usual, by cable or Bluetooth, and move a stick: from then on it moves all the pretend ones (`controller = pc` in `settings.txt`). Windows and Linux; not on a Mac yet. Without one they move by themselves. Or type `controller still`, `controller lx=50 a=1`, `controller moving`; `controller away` switches them off and `controller back` on, and `controller forget` makes them lose their pairing. `help` shows all. The controller's sticks and buttons go in, not its radio signal: it stays connected to the computer, and the goggles see one of the three above.
+
+**How a mod sees it:** stop `bt_light_bluez_app`, `insmod /system/lib/modules/sprdbt_tty.ko`, `hciattach -n /dev/ttyBT0 sprd 3000000`, then `hci0` as on any Linux. As on real goggles, LE is off at first (`btmgmt le on`). Inside are `hcitool`, `hciconfig`, `hciattach`, `btmgmt` (BlueZ 5.37, the version the goggles have) and `strace`. The kernel's own Bluetooth does the pairing and the encryption. `g3pad trace`, before Bluetooth is started, writes every message to and from the chip to `/dev/g3/pad/trace`.
+
+![skermiebro's mod in the emulator, with the pretend ELRS joystick](bluetooth-controller.png)
+
+Tried on Linux, 2 January 2027: [skermiebro's controller mod](https://github.com/skermiebroTech/tinkerglass-mod-btcontroller-POC) (its branch `hid-report-map`, built from source, with a Tinkerglass newer than 0.4.0) finds, pairs and shows the ELRS joystick live, and shows DJI's controller live. [Riebart's readers](https://github.com/Riebart/dji-fpv-rc-3) of DJI's controller get every record. What DJI's controller sends comes from the notes of both.
+
+**What it can't show:** range, interference, delay, pairing with a real controller, or what real goggles do with their real chip. Not compared with real goggles. The kernel in here is newer (6.8, the goggles have 5.4). It asks before a pairing without a PIN and the goggles' doesn't; the pretend chip answers that question. The Xbox controller's report follows public descriptions, not a real one. The computer's side was tested with a made-up controller, **not yet with a real one and not on real Windows**. Programs: `src/btchip.c`, `src/pad.c`, `controller.py`; test: `tests/bluetooth.py`.
+
 ## What a pass means
 
 **It means:** the mod's real program starts, draws, stops and leaves the start-up files alone; Tinkerglass goes back to the normal menu when a mod crashes or hangs; a dead battery in the middle of an install does not stop the next start.
@@ -159,6 +183,7 @@ A **fail** is worth more than a pass: it is a reason not to install.
 | Battery, fan, temperature log | made-up readings (`tools/made_up_telemetry.py`) |
 | Video chip (H.264, H.265) | stand-in with the calls that Tinkerglass's PC Display uses; ffmpeg on this computer does the decoding (`src/vdec.c`, `videochip.py`) |
 | Main radio | pretended on USB, with its start, loading, tuning, gain and samples (`src/sparrow2.c`). Kookaburra still gets its own simpler one, and a pretend transmitter (`etc/radio/`, `src/g3radio.c`) |
+| Bluetooth chip, controllers | pretended, no radio behind it (`src/btchip.c`, `src/pad.c`) |
 | Wi-Fi chip | missing |
 | The goggles' USB socket | pretended by USB/IP, when switched on: DJI's interface for turning adb on, adb, Tinkerglass's link (`usbcable.py`, `src/usb.c`) |
 | 2D graphics chip | missing |
@@ -185,6 +210,7 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
     tests/menus.py FOLDER PICTURES                       opens mods' menus and takes pictures
     tests/recorder.py, recorder_pick.py, replay.py       for the Black Hole Recorder mod
     tests/sdcard.py                                      a pretend SD card with a set speed; see the top of the file
+    tests/bluetooth.py                                   pretend Bluetooth, pairing with the three controllers, DJI's controller (needs no mod)
     tests/usbcable.py                                    USB/IP cable: descriptors, mode changes and the ADB tunnel (no root, no QEMU)
 
 `tools/mkrec.py` makes a test signal in Analog's recording format, `tools/iqconv.py` turns a recording from Open58 into it, and `tools/replay.py` plays a goggles video and its log back together. Replay folders and logs can hold serial numbers and pictures of your home: don't share them.
@@ -194,7 +220,7 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
 
 - `signals/` has its own list (`signals/README.txt`): `signal-hdzero` and `openipc-tx` are GPL-2.0, `ascent-tx`, `ascent-rx` and `moonlight-tx` are AGPL-3.0-or-later, and so are `src/signals/ascent-*.c`, `moonlight-tx.c`, the folder `open-avatar` and `ar8030_burst_test_data.c`.
 - `native/` (decoders you build for this computer): `iq.cpp`, `iqp.h`, `channel.h` (with [fpvDROID](https://github.com/Auburn/fpvDROID)) and `stream.cpp` (with [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)) are GPL-2.0-only, text in `signals/LICENSE-GPL-2.0.txt`. `native/tg_link.py` is AGPL-3.0-or-later. The rest of `native/` is MIT.
-- Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
+- Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `hcitool`, `hciconfig`, `hciattach` and `btmgmt` in it are [BlueZ](http://www.bluez.org) 5.37 (GPL-2.0-or-later, source and our two small changes in `src/bluez`), `strace` is [strace](https://strace.io) 6.12 (LGPL-2.1-or-later, `src/strace`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
 - Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and the mods in the picture belong to their authors and are not included.
 

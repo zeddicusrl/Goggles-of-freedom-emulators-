@@ -381,6 +381,7 @@ int main(void) {
     g2 = is_g2(); pad2 = has_pad(); n3 = is_n3(); v2 = is_v2(); if (g2) setenv("LD_PRELOAD", "/system/lib64/libg2ashmem.so", 1); say("power-on (Goggles %s emulator, not real goggles)", is_int() ? "Integra" : g2 ? "2" : n3 ? "N3" : v2 ? "V2" : "3");
     mount("tmpfs", "/tmp", "tmpfs", 0, "mode=1777");
     if (g2) modules("/system/lib/modules/order-usb");         /* before /sys is put together: the pretend radio's USB socket has to be in it */
+    if (!g2 && !n3 && !v2) modules("/system/lib/modules/order-bt");      /* Bluetooth, for the same reason */
     sys_make(); buttons_make(); modules("/system/lib/modules/order"); { const char *v = "/sys/devices/platform/vhci_hcd.0"; if (!g2 && !access("/dev/g3/realsys/devices/platform/vhci_hcd.0", F_OK)) { mkdir(v, 0755); mount("/dev/g3/realsys/devices/platform/vhci_hcd.0", v, NULL, MS_BIND, NULL); } }
     /* where Tinkerglass finds the stock kernel's SELinux word: a file in memory that says "enforcing" at every power-on */
     if (!v2) unlink("/dev/mem"); int mem = n3 || v2 ? -1 : open("/dev/mem", O_RDWR | O_CREAT | O_CLOEXEC, 0600); const uint32_t word = g2 ? 1 : 0x01000100; if (mem >= 0) { ftruncate(mem, 64 << 20); if (!is_int()) pwrite(mem, &word, 4, g2 ? 0x12c85b4 : 0x17b6648); close(mem); }     /* no address is known for the N3 and the Integra: on the Integra that memory reads 0, so a mod with another model's address finds nothing there */
