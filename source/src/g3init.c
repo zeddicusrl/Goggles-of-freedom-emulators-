@@ -394,7 +394,7 @@ int main(void) {
     char *tm = strstr(cmdline, "g3.time="); if (tm) { struct timespec ts = { atol(tm + 8), 0 }; clock_settime(CLOCK_REALTIME, &ts); }
     part("/dev/vdb", "/vendor", MS_RDONLY, NULL);
     part("/dev/vdc", "/data", MS_NOATIME, NULL); part("/dev/vdd", "/cache", MS_NOATIME, NULL); part("/dev/vde", "/blackbox", MS_NOATIME, NULL);
-    char ser[24] = ""; get("/sys/block/vdf/serial", ser, sizeof ser); if (!access("/dev/vdf", F_OK) && strncmp(ser, "LIVE", 4) && strncmp(ser, "SDCARD", 6)) { mkdir("/tmp/inbox", 0755); if (mount("/dev/vdf", "/tmp/inbox", "ext4", MS_RDONLY, NULL) && run(v2 ? "/system/etc/wtfos/opt/bin/busybox.real tar -xf /dev/vdf -C /tmp/inbox" : "tar -xf /dev/vdf -C /tmp/inbox")) say("inbox: neither a disk nor a tar file"); }
+    char ser[24] = ""; get("/sys/block/vdf/serial", ser, sizeof ser); if (!access("/dev/vdf", F_OK) && strncmp(ser, "LIVE", 4) && strncmp(ser, "SDCARD", 6) && strncmp(ser, "PICTURES", 8)) { mkdir("/tmp/inbox", 0755); if (mount("/dev/vdf", "/tmp/inbox", "ext4", MS_RDONLY, NULL) && run(v2 ? "/system/etc/wtfos/opt/bin/busybox.real tar -xf /dev/vdf -C /tmp/inbox" : "tar -xf /dev/vdf -C /tmp/inbox")) say("inbox: neither a disk nor a tar file"); }
     if (run(v2 ? "B=/system/etc/wtfos/opt/bin/busybox.real; $B sha256sum -c /system/etc/g3/vendor.sha256 >/dev/null 2>&1" : "cut -c67- /system/etc/g3/vendor.sha256 | xargs sha256sum >/tmp/vendor.now 2>&1; cmp /tmp/vendor.now /system/etc/g3/vendor.sha256 >/dev/kmsg 2>&1")) {
         say("BRICK: a boot-critical file on /vendor is damaged; the real goggles would not start"); sync();
         for (;;) pause();

@@ -97,9 +97,16 @@ class Emu:
             a += ['-drive', f'if=none,id=d{i},format=raw,file={f}', '-device', f'virtio-blk-pci,drive=d{i},addr=0x{i + 8:x}']
         if self.card: a += ['-drive', f'if=none,id=card,format=raw,file=nbd:unix:{self.card.sock},cache=none', '-device', 'virtio-blk-pci,drive=card,addr=0x10,serial=SDCARD']      # sdcard.Card
         if self.live: a += ['-drive', f'if=none,id=live,format=raw,file=nbd:127.0.0.1:{self.live},readonly=on', '-device', 'virtio-blk-pci,drive=live,addr=0x11,serial=LIVE']      # live.Live
+        pics = f'{self.w}/pictures.img'                         # decoded pictures on their way back to a mod's video chip (videochip.py); without it they go through the port, slower. G3_PICTURES=port asks for that
+        try:
+            if os.environ.get('G3_PICTURES') == 'port': pics = None
+            else:
+                with open(pics, 'wb') as k: k.truncate(16 << 20)
+                a += ['-drive', f'if=none,id=pics,format=raw,file={pics},readonly=on', '-device', 'virtio-blk-pci,drive=pics,addr=0x12,serial=PICTURES']
+        except OSError: pics = None
         self.p = subprocess.Popen(a, stderr=open(f'{self.w}/qemu.err', 'w')); self.t0 = time.time()
         self.c = self._sock('c'); self.q = self._sock('q'); self.f = None; self.qf = self.q.makefile('r'); self.qf.readline(); self.qmp('qmp_capabilities'); self.up = False
-        import videochip; self.chip = videochip.Chip(self._sock('v'))
+        import videochip; self.chip = videochip.Chip(self._sock('v'), pics)
         if self.usb and not self.cable:
             import usbcable; k = {'g3': {}, 'n3': dict(device_id='zv300', firmware='01.00.1500', adb_command=None), 'g2': dict(device_id='zv900', firmware='01.12.0000', adb_command=None), 'integra': dict(device_id='zv901', firmware='01.11.0000', adb_command=None)}[MODEL]
             if MODEL == 'g2':
