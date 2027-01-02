@@ -295,11 +295,12 @@ HELP = '''  tap                      a tap on the touchpad, or OK
                            and each with a recording: live hdzero FILE.cs16
   live avatar-pc           Avatar decoded by this computer instead of the mod, after building native/; also: live ascent-pc
   live openipc             a made-up OpenIPC signal on the pretend radio, for the mod Falcon; live radio FILE: any recording
+  live moonlight           a made-up Walksnail Moonlight VTX on the pretend radio, for the mod open-avatar (slow = yes)
   radio                    what the pretend radio does; radio help says more (Goggles 2 only)
   cut                      pulls the battery and puts it back
   off                      switches off
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)').replace(' (Goggles 2 only)\n  cut', '\n  cut' if G2 else ' (Goggles 2 and Integra only)\n  cut')
-if MODEL != 'v2' and not os.path.isdir(os.path.join(HERE, 'signals')): HELP = '\n'.join(l for l in HELP.splitlines() if 'live hdzero' not in l and 'live openipc' not in l)
+if MODEL != 'v2' and not os.path.isdir(os.path.join(HERE, 'signals')): HELP = '\n'.join(l for l in HELP.splitlines() if 'live hdzero' not in l and 'live openipc' not in l and 'live moonlight' not in l)
 if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  radio', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
 def settings(path):
     """the file settings.txt: lines like  slow = yes"""

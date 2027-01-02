@@ -12,15 +12,23 @@ Unofficial. Not made, checked or supported by DJI, HDZero, Caddx, fpvOS or by th
 
 ## Emulators
 
+**The WINDOWS REAL tag** says what has really run on a real Windows PC, and which update that was:
+
+- ![Windows real: yes](source/tags/windows-real.svg) the zip you download here ran on one.
+- ![Windows real: an older update](source/tags/windows-real-older.svg) an older update ran on one. The newest has not yet.
+- ![Windows real: not yet](source/tags/windows-real-not-yet.svg) only tried on Linux so far.
+
+It means: started, and showed its menu, a video file or a mod, on one Windows 11 PC. It does not mean every feature was tried there. [What ran, and how fast](#real-windows-pc-what-ran-and-how-fast)
+
 The newest version for each pair of DJI goggles, each in its own folder:
 
-| | Windows | Mac (new) | Linux | Version | How to |
-|---|---|---|---|---|---|
-| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2011.zip) | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2011.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2011.zip) | Update 11: shows up as a [USB device](#plug-the-pretend-goggles-into-a-computer-new), so that installers can be practised. Since Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
-| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%2010.zip) | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%2010.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%2010.zip) | Update 10, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video, pretend radio with the raw samples of four antennas (by Naco), flight data and camera from tgemu | [readme](source/g2/README.md) |
-| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%204.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video | [readme](source/n3/README.md) |
-| [Goggles Integra](Goggles%20Integra/) (new, first version) | [Windows](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Mac](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); pretend radio (also four antennas, by Naco), live video; for people who port mods, no mod tried in it yet | [readme](source/integra/README.md) |
-| [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Mac](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
+| | Windows | Ran on a real Windows PC | Mac (new) | Linux | Version | How to |
+|---|---|---|---|---|---|---|
+| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2012.zip) | ![Windows real: yes](source/tags/windows-real.svg) Update 12 | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2012.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2012.zip) | Update 12: [Walksnail Avatar with open-avatar](#walksnail-avatar-with-open-avatar-new-in-goggles-3-update-12) on the pretend radio. Since Update 11: shows up as a [USB device](#plug-the-pretend-goggles-into-a-computer-new), so that installers can be practised. Since Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
+| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%2010.zip) | ![Windows real: an older update](source/tags/windows-real-older.svg) Update 7 | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%2010.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%2010.zip) | Update 10, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video, pretend radio with the raw samples of four antennas (by Naco), flight data and camera from tgemu | [readme](source/g2/README.md) |
+| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%204.zip) | ![Windows real: an older update](source/tags/windows-real-older.svg) Update 3 | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%204.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video | [readme](source/n3/README.md) |
+| [Goggles Integra](Goggles%20Integra/) (new, first version) | [Windows](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Windows%20-%20Update%203.zip) | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | [Mac](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); pretend radio (also four antennas, by Naco), live video; for people who port mods, no mod tried in it yet | [readme](source/integra/README.md) |
+| [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | ![Windows real: yes](source/tags/windows-real.svg) Update 1, menu only | [Mac](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
 
 On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows, `bash START.command` in Terminal on a Mac, or `sh start.sh` on Linux. The first start downloads about 530 MB (FPV Goggles V2: 350 MB) from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
 
@@ -61,6 +69,17 @@ Mods that receive with the goggles' own radio can now run from start to picture.
 - **Pretended:** the radio and the signal. What a mod loads into the radio's own processor is only counted, never run. So it says nothing about range, heat or a wrong radio image.
 - **Slow motion:** 30 to 90 times slower than real.
 - **Not tested:** this on real Windows, real OpenIPC recordings. Short raw ones would help. [Notes](source/SIGNAL-NOTES.md)
+
+### Walksnail Avatar with open-avatar (new in Goggles 3 Update 12)
+
+[open-avatar](https://github.com/Rockthecasbahh/open-avatar) by Rockthecasbahh brings its own radio program for the goggles' radio. The emulator now answers it and plays a Walksnail Moonlight VTX on the other end. The mod scans, calls the VTX, links, changes to the 40 MHz channel and shows the picture:
+
+![open-avatar's page in the menu, and the picture of the made-up VTX](source/open-avatar.png)
+
+- **How:** its zip and a Tinkerglass newer than 0.4.0 in `mods`, ffmpeg on this computer, `slow = yes` in `settings.txt`. Type `live moonlight`, then More, open-avatar, Start. About a minute to the first picture, then about ten times slower than real. `hold BACK 10` leaves it.
+- **Try a lost signal:** `live off` switches the VTX off, `live moonlight` on again.
+- **Pretended:** the radio, the VTX and the video chip. The mod's radio and DSP programs are counted, never run. So it says nothing about real reception, range, heat or sending, and binding can't be tried.
+- Ran on a real Windows PC ([result](#goggles-3-update-12-with-open-avatar)). **Not tested:** this on a Mac.
 
 ### Avatar video from the mod's own menu (Goggles 3)
 
@@ -104,10 +123,10 @@ The older DJI goggles for Air Unit, Vista and FPV Drone, with WTFOS's mod loader
 
 Emulators of the goggles themselves, running their own open programs:
 
-| | Windows | Mac (new) | Linux | Version | How to |
-|---|---|---|---|---|---|
-| [HDZero Goggle, Goggle 2, BoxPro](HDZero%20Goggles/) | [Windows](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Windows%20-%20Update%202.zip) | [Mac](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Mac%20-%20Update%202.zip) | [Linux](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Linux%20-%20Update%202.zip) | Update 2 | [readme](HDZero%20Goggles/README.md) |
-| [Ascent Goggles with fpvOS](Ascent%20Goggles/) | [Windows](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Mac](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](Ascent%20Goggles/README.md) |
+| | Windows | Ran on a real Windows PC | Mac (new) | Linux | Version | How to |
+|---|---|---|---|---|---|---|
+| [HDZero Goggle, Goggle 2, BoxPro](HDZero%20Goggles/) | [Windows](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Windows%20-%20Update%202.zip) | ![Windows real: yes](source/tags/windows-real.svg) Update 2 | [Mac](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Mac%20-%20Update%202.zip) | [Linux](HDZero%20Goggles/HDZero%20Goggles%20Emulator%20-%20Linux%20-%20Update%202.zip) | Update 2 | [readme](HDZero%20Goggles/README.md) |
+| [Ascent Goggles with fpvOS](Ascent%20Goggles/) | [Windows](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Windows%20-%20Update%201.zip) | ![Windows real: yes](source/tags/windows-real.svg) Update 1 | [Mac](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](Ascent%20Goggles/Ascent%20Goggles%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](Ascent%20Goggles/README.md) |
 
 ![HDZero and Ascent goggles in the emulator](source/brand-goggles/overview.png)
 
@@ -128,7 +147,7 @@ The picture is a real analog recording, decoded on a computer and shown with `li
 
 ![The receiver's menu, and a real analog recording as its picture](source/brand-goggles/avatar-sbc-overview.png)
 
-[Windows](AVATAR-SBC-VRX%20Receiver/AVATAR-SBC-VRX%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](AVATAR-SBC-VRX%20Receiver/AVATAR-SBC-VRX%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](AVATAR-SBC-VRX%20Receiver/README.md)
+[Windows](AVATAR-SBC-VRX%20Receiver/AVATAR-SBC-VRX%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](AVATAR-SBC-VRX%20Receiver/AVATAR-SBC-VRX%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](AVATAR-SBC-VRX%20Receiver/README.md) | ![Windows real: not yet](source/tags/windows-real-not-yet.svg)
 
 - **This is not the menu of Walksnail's own goggles.** That one is closed.
 - **No radio:** signal, binding and channels show made-up values. Nothing is received or decoded. No recording.
@@ -162,21 +181,42 @@ The goggles can show a live picture that your computer receives: from [Open58](h
 
 **These speeds were measured while the PC was busy.** Other long tests kept its processor close to 100 % the whole time, so an idle PC may be faster. Take them as "at least this", not as the best it can do.
 
-One Windows 11 PC (Intel i9-12900KS), 31 December 2026. A recorded video file was played with `live file`: the PC decodes it, the goggles show it. Pictures a second:
+One Windows 11 PC (Intel i9-12900KS), 31 December 2026 and 1 January 2027. A recorded video file was played with `live file`: the PC decodes it, the goggles show it. Pictures a second:
 
-| Emulator | On its own, next to the other tests | One hour | In the same hour |
+| Emulator | On its own, next to the other tests | One hour or more | At the same time |
 |---|---|---|---|
 | Goggles 3 Update 7 | 22 to 28 | passed, typically 24 | nothing else of ours |
-| Goggles 3 Update 9 | 22 to 26 | not run | |
+| Goggles 3 Update 9 | 22 to 26 | passed, ran 17 hours 46 minutes without an error | nothing else of ours |
 | Goggles 2 Update 7 | 22 to 26 | passed, typically 19 | Goggles N3 |
 | Goggles N3 Update 3 | 22 to 26 | passed, typically 13 | Goggles 2 |
 | HDZero Update 2 (Goggle 2) | 12 to 15 | passed, typically 6 | Ascent, FPV Goggles V2 |
 | Ascent Update 1 | 8 to 10 | passed, typically 6 | HDZero, FPV Goggles V2 |
 | FPV Goggles V2 Update 1 | menu only, no video | passed | HDZero, Ascent |
 
+#### Goggles 3 Update 12 with open-avatar
+
+Passed on a real Windows 11 PC on 1 January 2027, one run of about 3.5 minutes with the zip you download here. The PC was about half busy with other programs (53 %).
+
+- First start with its downloads through `START.bat`, then Tinkerglass (built from source) and open-avatar 0.9.4 installed.
+- open-avatar opened from its menu: picture about 30 seconds after Start, with `slow = yes`.
+- The pretend VTX switched off for 15 seconds and on again: picture back in about 10 seconds. BACK leaves the mod, and the normal radio is back.
+- Speed: about 10 times slower than real.
+- Not tried there: a long run, without `slow = yes`, analog or OpenIPC on the pretend radio.
+
+#### Newest updates waiting for their Windows test
+
+| Update | On a real Windows PC | Result |
+|---|---|---|
+| Goggles 2 Update 10 | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | |
+| Goggles N3 Update 4 | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | |
+| Goggles Integra Update 3 | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | |
+| AVATAR-SBC-VRX Update 1 | ![Windows real: not yet](source/tags/windows-real-not-yet.svg) | |
+
+About the finished tests above:
+
 - The emulators that shared an hour shared that busy processor too, which makes those numbers lower still.
 - No errors, and `START.bat` worked from a fresh folder. First start: 17 to 38 seconds.
-- **Not tried on real Windows:** newer versions than these, Goggles Integra, signals on the pretend radios, raw HDZero, Avatar and Ascent signals, a live USB adapter, most mods.
+- **Not tried on real Windows:** the newest updates in the list above, other signals on the pretend radios than open-avatar's, raw HDZero, Avatar and Ascent signals, a live USB adapter, most mods.
 - **All other speeds on these pages are not from that PC**, unless they say so. They come from a small Linux server (4 cores, 2.6 GHz) or from the Mac of whoever is named there. Don't compare them with this table.
 
 ### What you should know
@@ -184,7 +224,7 @@ One Windows 11 PC (Intel i9-12900KS), 31 December 2026. A recorded video file wa
 - **A mod that works here is not proven safe on real goggles.** A mod that fails here is a good reason not to install it.
 - There is no real radio and no Wi-Fi chip. On Goggles 3 the radio and the video chip are pretended (your computer decodes the video). Heat can't be shown.
 - Everything is several times slower than on real goggles.
-- Six of the emulators ran for an hour on a real Windows PC, some in an older version than here. [Results and speeds](#real-windows-pc-what-ran-and-how-fast). The newest zips were only tried on Linux, in Windows mode.
+- Six of the emulators ran for an hour on a real Windows PC, some in an older version than here. [Results and speeds](#real-windows-pc-what-ran-and-how-fast). Goggles 3 Update 12 had a short run there. The newest Goggles 2, N3, Integra and AVATAR-SBC zips were only tried on Linux.
 - Goggles 2, N3 and Integra were never compared with real ones. Their readmes say what is confirmed and by whom.
 
 The emulators' code is in [source](source/); [WORKING-ON-IT.md](source/WORKING-ON-IT.md) says how to change it and make new zips.

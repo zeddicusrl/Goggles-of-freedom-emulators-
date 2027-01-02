@@ -66,6 +66,13 @@ than 0.4.0 into "mods", install ffmpeg as above, type  live openipc , then in th
 Any recording:  live radio FILE  (.cs16 or .iq). For analog: More, Analog FPV, OK, let it search and pick the channel.
 All in slow motion, 30 to 90 times slower than real. If a search finds nothing, search again.
 
+New in Update 12: WALKSNAIL AVATAR WITH OPEN-AVATAR. The mod open-avatar (https://github.com/Rockthecasbahh/open-avatar)
+loads its own radio program, calls a made-up Moonlight VTX, links with it and shows its picture.
+Put its zip and a Tinkerglass newer than 0.4.0 into "mods", install ffmpeg as above, put  slow = yes  into settings.txt,
+start, type  live moonlight , then in the goggles: More, open-avatar, Start. The picture takes about a minute and
+runs about ten times slower than real.  live off  switches the VTX off,  hold BACK 10  leaves the mod.
+It says nothing about real reception, range or heat, and binding a VTX can't be tried. Not tried on real Windows yet.
+
 Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
 Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
 

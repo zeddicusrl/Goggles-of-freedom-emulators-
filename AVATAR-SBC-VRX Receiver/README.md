@@ -1,5 +1,7 @@
 # AVATAR-SBC-VRX emulator, Update 1
 
+![Windows real: not yet](../source/tags/windows-real-not-yet.svg) ([what this tag means](../README.md#emulators))
+
 A pretend AVATAR-SBC-VRX receiver in a window on your computer. No board, goggles or radio needed, and nothing is sent to real ones.
 
 ## What it is

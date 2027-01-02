@@ -25,6 +25,7 @@ memory = 512
 #   avatar          the same for Avatar, by the mod Kookaburra
 #   ascent          the same for Ascent, by the fpvOS mod's receiver code
 #   openipc         a made-up OpenIPC signal on the pretend radio, channel 149: open the mod Falcon in the menu
+#   moonlight       a made-up Walksnail Moonlight VTX on the pretend radio: open the mod open-avatar in the menu. Needs slow = yes
 #   radio FILE      any recording (.iq, .cs16) on the pretend radio, for a mod that uses the goggles' own radio
 #   off             none
 # While the goggles run, type the same after the word live, for example:  live window OBS

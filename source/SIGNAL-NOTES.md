@@ -71,6 +71,15 @@ The goggles' main radio is a computer of its own on USB. A mod resets it, sends 
 
 mabur's own sources had no licence on 31 December 2026, so neither our build nor its test signal is in here.
 
+**open-avatar (Update 12)** starts no radio of DJI's and no hook, but a radio program of its own, USB `1209:5332`, spoken to in its own words. `src/moonlight.h` answers in its place and plays a Moonlight VTX on the other end: it is found by its bursts of noise, 1288.91 µs after each call; it stays 2 s without calls; it follows a change of channel. Its picture comes as the soft values that the mod's DSP program would have read from the air, made from `signals/moonlight-tx`'s bits with some noise. Not the mod's: the radio and DSP programs are only counted, never run. The mod's own: loader, scan, schedule, link, width change, error correction, pictures, messages, way out.
+
+| Checked on Linux, open-avatar 0.9.4 | Result |
+|---|---|
+| `slow = yes` | every block read at 40 MHz, 64-QAM; picture after about a minute; about 14 of 143 bursts a second |
+| VTX off, then on | the mod warns, then the picture comes back |
+| without `slow` | often no picture: changing to 40 MHz takes longer than the 10 s the mod trusts a VTX's number |
+| once on a real Windows PC, 1 January 2027 | picture, VTX off and on, BACK: all fine, about 10 times slower than real. [Details](../README.md#goggles-3-update-12-with-open-avatar) |
+
 **A signal for it:** 64 bytes of header (`FIQ1`, see `src/sparrow2.c`, `air_open`), then I and Q as signed bytes at 15.36 or 27 million samples a second. `tools/iqconv.py radio REC.cs16 OUT.iq` makes one from a recording.
 
 **Not shown by it:** whether a mod's hook is right (it is not run), real start-up times, heat, reception, sending. A hook for other firmware would pass here.
