@@ -116,6 +116,13 @@ def grab(live, name):
                     (g.CreateCompatibleDC, P, [P]), (g.CreateCompatibleBitmap, P, [P, ctypes.c_int, ctypes.c_int]), (g.CreateDIBSection, P, [P, P, T.UINT, P, P, T.DWORD]), (g.SelectObject, P, [P, P]), (g.DeleteObject, T.BOOL, [P]), (g.DeleteDC, T.BOOL, [P]), (g.SetStretchBltMode, ctypes.c_int, [P, ctypes.c_int]), (g.SetBrushOrgEx, T.BOOL, [P, ctypes.c_int, ctypes.c_int, P]), (g.StretchBlt, T.BOOL, [P] + [ctypes.c_int] * 4 + [P] + [ctypes.c_int] * 4 + [T.DWORD])): f.restype, f.argtypes = r, a
     try: u.SetThreadDpiAwarenessContext.restype = P; u.SetThreadDpiAwarenessContext.argtypes = [P]; u.SetThreadDpiAwarenessContext(P(-4 & (1 << 64) - 1))     # real dots, whatever the zoom of Windows
     except AttributeError: pass
+    def own_dots(h):
+        """Windows enlarges programs that don't know its zoom (150 % and so on), but PrintWindow draws them in their own, smaller size: that size for each dot of the screen"""
+        try:
+            s = ctypes.WinDLL('shcore'); u.MonitorFromWindow.restype = P; u.MonitorFromWindow.argtypes = [P, T.DWORD]; u.GetDpiForWindow.restype = T.UINT; u.GetDpiForWindow.argtypes = [P]; s.GetDpiForMonitor.restype = ctypes.c_long; s.GetDpiForMonitor.argtypes = [P, ctypes.c_int, P, P]
+            x, y = T.UINT(), T.UINT(); own = u.GetDpiForWindow(h)
+            return own / x.value if own and s.GetDpiForMonitor(u.MonitorFromWindow(h, 2), 0, ctypes.byref(x), ctypes.byref(y)) == 0 and x.value else 1
+        except (AttributeError, OSError): return 1
     hwnd, title = None, 'the screen'
     if name is not None:
         found = []; EP = ctypes.WINFUNCTYPE(T.BOOL, P, P); u.EnumWindows.argtypes = [EP, P]
@@ -147,7 +154,7 @@ def grab(live, name):
             if printing:                                             # the window itself, also behind others
                 size = (wr.r - wr.l, wr.b - wr.t)
                 if wsize != size: n = g.CreateCompatibleBitmap(sdc, *size); g.SelectObject(wdc, n); whole and g.DeleteObject(whole); whole, wsize = n, size
-                ok = u.PrintWindow(hwnd, wdc, 2); g.StretchBlt(dc, 0, 0, w, h, wdc, o.x - wr.l, o.y - wr.t, W, H, 0xCC0020)
+                z = own_dots(hwnd); ok = u.PrintWindow(hwnd, wdc, 2); g.StretchBlt(dc, 0, 0, w, h, wdc, *(round(v * z) for v in (o.x - wr.l, o.y - wr.t, W, H)), 0xCC0020)
             else: ok = g.StretchBlt(dc, 0, 0, w, h, sdc, o.x, o.y, W, H, 0xCC0020)
             b = ctypes.string_at(bits, w * h * 4)
             if printing:
@@ -182,7 +189,7 @@ def video(live, args, what, feed=None, fast=False, source_rate=False, size=None)
         f = 'fps=30,' + f
     elif not feed and not source_rate:
         f += ',fps=30'
-    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, *(['-fps_mode', 'passthrough'] if source_rate else []), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
+    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, *(['-fps_mode', 'passthrough'] if source_rate else []), '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
     if feed: threading.Thread(target=feed, args=(p,), daemon=True).start()
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
     try:
@@ -223,7 +230,7 @@ def receiver(live, rest):
     if not re.fullmatch('[0-9]{1,5}', port) or not 1024 <= int(port) <= 65535:
         raise Trouble('Use live receiver PORT with a UDP port from 1024 to 65535.')
     url = f'udp://127.0.0.1:{int(port)}?localaddr=127.0.0.1&fifo_size=4096&overrun_nonfatal=1&timeout=5000000'
-    video(live, ['-protocol_whitelist', 'udp', '-f', 'mpegts', '-probesize', '262144',
+    video(live, ['-flags', 'low_delay', '-protocol_whitelist', 'udp', '-f', 'mpegts', '-probesize', '262144',
                  '-analyzeduration', '200000', '-i', url], f'Receiver on local UDP {port}', **live.RECEIVER)
 
 def signal(live, rest):
