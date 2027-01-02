@@ -25,6 +25,7 @@
 | `Black Hole Tools/` | MIT, except `recorder/` |
 | `Black Hole Tools/recorder/` | [AGPL-3.0-or-later](Black%20Hole%20Tools/recorder/LICENSE.AGPL-3.0) with [Tinkerglass's notice](Black%20Hole%20Tools/recorder/TINKERGLASS-NOTICE.txt); `source/black_hole_client.h` is MIT, so that any mod can copy it |
 | `Goggles Input Analyzer/` | MIT |
+| `OBS Goggles View/` | MIT, no code of OBS or Open58 |
 
 The emulator's setup downloads the Android 9 system image (FPV Goggles V2: Android 6) from Google and the kernel from Ubuntu. They are not in here and have their own terms, see the readmes.
 

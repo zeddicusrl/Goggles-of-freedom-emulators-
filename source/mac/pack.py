@@ -63,7 +63,7 @@ def settings(t):
     t = re.sub(r'# pc: a game controller on.*?\ncontroller = pc\n\n', '', t, flags=re.S)
     if fast: t += '\n# careful: the slow mode, a pretend processor as on Windows and Linux, if the Mac\'s own processor makes trouble\n# fast: the Mac\'s own processor (Apple chips only)\nmac = fast\n'
     return t
-CODE = {f: (B, f) for f in ('emu.py', 'live.py')} | {f: (B, 'pkg', f) for f in ('run.py', 'disks.py')} | {'cpio.py': (B, 'cpio.py')} if brand else {f: (H, f) for f in ('g3emu.py', 'usbcable.py', 'live.py', 'hostdecode.py', 'livesignal.py', 'livedigital.py', 'videochip.py', 'g3setup.py', 'g3install.py')} | {'iqconv.py': (H, 'tools', 'iqconv.py')}
+CODE = {f: (B, f) for f in ('emu.py', 'live.py')} | {f: (B, 'pkg', f) for f in ('run.py', 'disks.py')} | {'cpio.py': (B, 'cpio.py')} if brand else {f: (H, f) for f in ('g3emu.py', 'obsview.py', 'usbcable.py', 'live.py', 'hostdecode.py', 'livesignal.py', 'livedigital.py', 'videochip.py', 'g3setup.py', 'g3install.py')} | {'iqconv.py': (H, 'tools', 'iqconv.py')}
 if title == 'Goggles 3': CODE['controller.py'] = (H, 'controller.py')
 os.makedirs(out, exist_ok=True); dst = os.path.join(out, f'{title} Emulator - Mac - Update {up}.zip')
 if os.path.exists(dst): sys.exit(f'exists already: {dst}')

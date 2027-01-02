@@ -87,6 +87,7 @@ def open58(live):
                 if m.get('ev') == 'waiting': live.none()
                 st = m.get('st') if m.get('ev') == 'status' else None
                 if isinstance(st, dict) and st.get('watch'):
+                    live.has_signal(st['watch'].get('locked') is not False)
                     hd = str(st['watch'].get('kind', '')).lower().startswith('h'); shape = (16 / 9 if st.get('aspect') == '16:9' else 4 / 3 if st.get('aspect') == '4:3' else shape) if hd else 4 / 3
                     if label(st) != last: last = label(st); live.text(last)
                 if time.time() - seen > 3: live.none()
@@ -115,6 +116,13 @@ def grab(live, name):
                     (g.CreateCompatibleDC, P, [P]), (g.CreateCompatibleBitmap, P, [P, ctypes.c_int, ctypes.c_int]), (g.CreateDIBSection, P, [P, P, T.UINT, P, P, T.DWORD]), (g.SelectObject, P, [P, P]), (g.DeleteObject, T.BOOL, [P]), (g.DeleteDC, T.BOOL, [P]), (g.SetStretchBltMode, ctypes.c_int, [P, ctypes.c_int]), (g.SetBrushOrgEx, T.BOOL, [P, ctypes.c_int, ctypes.c_int, P]), (g.StretchBlt, T.BOOL, [P] + [ctypes.c_int] * 4 + [P] + [ctypes.c_int] * 4 + [T.DWORD])): f.restype, f.argtypes = r, a
     try: u.SetThreadDpiAwarenessContext.restype = P; u.SetThreadDpiAwarenessContext.argtypes = [P]; u.SetThreadDpiAwarenessContext(P(-4 & (1 << 64) - 1))     # real dots, whatever the zoom of Windows
     except AttributeError: pass
+    def own_dots(h):
+        """Windows enlarges programs that don't know its zoom (150 % and so on), but PrintWindow draws them in their own, smaller size: that size for each dot of the screen"""
+        try:
+            s = ctypes.WinDLL('shcore'); u.MonitorFromWindow.restype = P; u.MonitorFromWindow.argtypes = [P, T.DWORD]; u.GetDpiForWindow.restype = T.UINT; u.GetDpiForWindow.argtypes = [P]; s.GetDpiForMonitor.restype = ctypes.c_long; s.GetDpiForMonitor.argtypes = [P, ctypes.c_int, P, P]
+            x, y = T.UINT(), T.UINT(); own = u.GetDpiForWindow(h)
+            return own / x.value if own and s.GetDpiForMonitor(u.MonitorFromWindow(h, 2), 0, ctypes.byref(x), ctypes.byref(y)) == 0 and x.value else 1
+        except (AttributeError, OSError): return 1
     hwnd, title = None, 'the screen'
     if name is not None:
         found = []; EP = ctypes.WINFUNCTYPE(T.BOOL, P, P); u.EnumWindows.argtypes = [EP, P]
@@ -146,7 +154,7 @@ def grab(live, name):
             if printing:                                             # the window itself, also behind others
                 size = (wr.r - wr.l, wr.b - wr.t)
                 if wsize != size: n = g.CreateCompatibleBitmap(sdc, *size); g.SelectObject(wdc, n); whole and g.DeleteObject(whole); whole, wsize = n, size
-                ok = u.PrintWindow(hwnd, wdc, 2); g.StretchBlt(dc, 0, 0, w, h, wdc, o.x - wr.l, o.y - wr.t, W, H, 0xCC0020)
+                z = own_dots(hwnd); ok = u.PrintWindow(hwnd, wdc, 2); g.StretchBlt(dc, 0, 0, w, h, wdc, *(round(v * z) for v in (o.x - wr.l, o.y - wr.t, W, H)), 0xCC0020)
             else: ok = g.StretchBlt(dc, 0, 0, w, h, sdc, o.x, o.y, W, H, 0xCC0020)
             b = ctypes.string_at(bits, w * h * 4)
             if printing:
@@ -172,16 +180,16 @@ def x11(live, name):
     video(live, a, f'Live from this computer: {name or "the screen"}')
 
 # ---- everything ffmpeg can open ----
-def video(live, args, what, feed=None, fast=False, source_rate=False):
+def video(live, args, what, feed=None, fast=False, source_rate=False, size=None):
     ff = shutil.which('ffmpeg') or next((p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ffmpeg.exe'),) if os.path.isfile(p)), None)
     if not ff: raise Trouble('This needs ffmpeg. ' + ('In a new black window:  winget install Gyan.FFmpeg   then start the emulator again.' if WINDOWS else 'In a new Terminal window:  brew install ffmpeg   then start the emulator again.' if MAC else 'sudo apt install ffmpeg'))
-    W, H = (960, 540) if fast or source_rate else (1280, 720)
+    W, H = size or ((960, 540) if fast or source_rate else (1280, 720))
     f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2'
     if fast:
         f = 'fps=30,' + f
     elif not feed and not source_rate:
         f += ',fps=30'
-    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, *(['-fps_mode', 'passthrough'] if source_rate else []), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
+    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, *(['-fps_mode', 'passthrough'] if source_rate else []), '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
     if feed: threading.Thread(target=feed, args=(p,), daemon=True).start()
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
     try:
@@ -222,8 +230,8 @@ def receiver(live, rest):
     if not re.fullmatch('[0-9]{1,5}', port) or not 1024 <= int(port) <= 65535:
         raise Trouble('Use live receiver PORT with a UDP port from 1024 to 65535.')
     url = f'udp://127.0.0.1:{int(port)}?localaddr=127.0.0.1&fifo_size=4096&overrun_nonfatal=1&timeout=5000000'
-    video(live, ['-protocol_whitelist', 'udp', '-f', 'mpegts', '-probesize', '262144',
-                 '-analyzeduration', '200000', '-i', url], f'Receiver on local UDP {port}', fast=True)
+    video(live, ['-flags', 'low_delay', '-protocol_whitelist', 'udp', '-f', 'mpegts', '-probesize', '262144',
+                 '-analyzeduration', '200000', '-i', url], f'Receiver on local UDP {port}', **live.RECEIVER)
 
 def signal(live, rest):
     import livesignal; livesignal.run(live, rest)
@@ -262,6 +270,9 @@ class Live:
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
     SIZE = 16 << 20
     STALE_SECONDS = .5
+    RECEIVER = {'fast': True}
+    view = None                 # obsview.View: gets the same pictures for OBS
+    asked = 0                   # when the goggles last asked for a picture
     mark = None
     streaming = False
     last_picture = None
@@ -275,7 +286,11 @@ class Live:
     def wait(self, s): time.sleep(s); self.check()
     def say(self, t):
         if t != self.said: self.said = t; self.tell(t)
+    def has_signal(self, yes):
+        """the receiver says whether it has a signal; analog pictures go on as snow without one"""
+        if self.view: self.view.has_signal(yes)
     def show(self, w, h, b, size, origin=None):
+        if self.view: self.view.show(w, h, b, size)
         with self.cv:
             if self.streaming:
                 self.last_picture = time.monotonic()
@@ -287,6 +302,7 @@ class Live:
             self.cv.notify_all()
 
     def none(self):
+        if self.view: self.view.none()
         with self.cv:
             self.queue.pop('picture', None)
             self.last_picture = None
@@ -306,7 +322,9 @@ class Live:
             return 0
         return min(left, .5)
 
-    def text(self, t): self.put('text', (3, 0, 0, 0, 0, t.encode('ascii', 'replace')[:190]))
+    def text(self, t):
+        if self.view: self.view.text(t)
+        self.put('text', (3, 0, 0, 0, 0, t.encode('ascii', 'replace')[:190]))
     def put(self, k, m):
         with self.cv: self.queue[k] = m; self.cv.notify_all()
     def raw(self, b):
@@ -322,6 +340,7 @@ class Live:
             threading.Thread(target=self._talk, args=(c,), daemon=True).start()
     def _next(self):
         """the next message, or after half a second that there is none"""
+        self.asked = time.monotonic()
         with self.cv:
             if self.now[0] == 4 and self.queue.get('raw') is self.now: del self.queue['raw']; self.cv.notify_all()       # taken
             timeout = self._picture_timeout()

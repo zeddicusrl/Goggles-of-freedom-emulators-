@@ -38,7 +38,7 @@ New zips are installed at the next start. The mods are there about a minute afte
 
 For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install files, then `python3 tests/start.py good FILES` installs them, restarts twice and holds BACK at power-on.
 
-**New in Update 13 (Goggles 3):** pretend Bluetooth with three pretend controllers, and DJI's own controller, for controller mods. A controller on your computer can move them. See [Bluetooth controllers](#bluetooth-controllers).
+**New in Update 13 (Goggles 3):** pretend Bluetooth with three pretend controllers, and DJI's own controller, for controller mods. A controller on your computer can move them. See [Bluetooth controllers](#bluetooth-controllers). Also in it: `obs = yes` in `settings.txt` hands the live picture to OBS, see `obs/README.md`.
 
 **New in Update 12 (Goggles 3):** Walksnail Avatar with the mod open-avatar, on the pretend radio: `live moonlight`, [below](#live-video).
 

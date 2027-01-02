@@ -1,0 +1,9 @@
+# Where the picture comes from:
+#   open58          the picture of Open58 (analog or HDZero): start Open58 and watch a channel
+#   receiver 5600   a receiver program on this computer that sends MPEG-TS video to udp://127.0.0.1:5600 (needs ffmpeg)
+#   camera NAME     an HDMI capture device by its name (needs ffmpeg)
+#   window NAME     a window with NAME in its title (not on a Mac)
+#   screen          the whole main screen
+#   test            a made-up picture that goes away for 5 of every 15 seconds
+# While it runs, type the same into its window.
+live = open58
