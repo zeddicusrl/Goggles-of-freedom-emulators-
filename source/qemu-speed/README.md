@@ -11,6 +11,7 @@ QEMU runs the goggles' ARM programs on your computer. Avatar decoders work with 
 ## What it changes: float maths
 
 - Vector add, subtract, multiply, multiply-add, minimum, maximum and conversions on 16-bit floats, and the matching 32-bit ones. Single 32-bit add, subtract, multiply and multiply-add.
+- Also since 2 January 2027: 16-bit vector compares, single numbers converted between 16 and 32 bit, and 32-bit multiply and multiply-add by one element. Avatar video gained nothing from these in our test. Other decoders can.
 - It uses the PC's result only when that must be the same as QEMU's own. In all other cases (very small numbers, NaN, unusual rounding and so on) QEMU's own code runs.
 - x86-64 PCs only. It looks for the instructions it needs (F16C, AVX2, FMA) when it starts. Without them QEMU works as before. On an ARM computer it does nothing.
 - At its start QEMU also tests the C library's `fmaf()` and `fma()`. Some Windows libraries round them wrongly.
@@ -29,6 +30,19 @@ Avatar video, Linux server with 4 cores, both with the goggles' kernel option `k
 |---|---|---|
 | nothing else running | 42 and 38 bursts a second | 46 and 51 |
 | three more busy programs | 28 and 27 | 29 and 30 |
+
+## On a real Windows PC
+
+One Windows 11 PC (Intel i9-12900KS), **busy with other long tests**: 84 to 90 % before each run. An idle PC may be faster. Avatar video, 2 January 2027 UTC, minutes 2 and 3 of each run, without the compares and conversions above:
+
+| QEMU | Goggles' kernel | Pictures a second |
+|---|---|---|
+| normal 11.2.0 | as always | 1.7 (one run) |
+| patched | as always | 6.1 (one run) |
+| patched, without the lock's short tries (`QEMU_BQL_SPIN=0`) | `kpti=off` | 8.2 and 7.7 |
+| patched | `kpti=off` | 9.2 and 9.0 |
+
+No crash in eight runs. Our Windows build sometimes writes "GLib: WaitForMultipleObjectsEx failed: The handle is invalid". Nothing went wrong after it, but we don't know the cause yet.
 
 ## Build it (Linux)
 
@@ -53,4 +67,4 @@ aarch64-linux-gnu-gcc -O2 -static -march=armv8.2-a+fp16 float-test.c -o float-te
 b/qemu-aarch64 ./float-test 300 7 | tail -1
 ```
 
-It must say `ALL b5d220d943d9c82c`, the same as a QEMU without the patch. The test runs 107 forms of the changed instructions with many awkward numbers.
+It must say `ALL 52b75c4d2f012bab`, the same as a QEMU without the patch. The test runs 150 forms of the changed instructions with many awkward numbers.
