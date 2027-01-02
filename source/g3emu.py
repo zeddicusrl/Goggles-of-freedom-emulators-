@@ -339,6 +339,10 @@ def main():
         size = (1024 if o.no_window else 1280,576)
     e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else f'g3.build={build}' if build else o.v2, slow=o.slow, adb=o.adb, memory=mb, usb=o.usb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
     import live; L = live.Live(e); e.mods = o.mods
+    if s.get('obs') == 'yes' and MODEL != 'v2':
+        import obsview
+        try: L.view = obsview.View(goggles=L); print(f'OBS: ready on this computer, port {L.view.port}. Files for OBS are in the folder obs, see its README.')
+        except OSError as x: print(f'OBS: off, the port is taken ({x}). Is Goggles View running already?')
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)
     e.on().ready(1200 if o.slow else 240); MAC and print('Speed: this Mac\'s own processor (fast).' if e.fast else 'Speed: a pretend processor (slow).'); print('Ready. In the window: click the buttons, or arrows, Enter = OK, Esc = BACK. Here: shell commands, or help')

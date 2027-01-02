@@ -6,7 +6,7 @@ set -e; cd "$(dirname "$0")"; M=$1; N=${M#g}; NN=$(echo $N | tr a-z A-Z); case $
 [ -f disks.pack ] && [ -f parts.json ] || { echo "disks.pack is missing, see the top of this file"; exit 1; }
 S=goggles$N-emulator; Z=$(mktemp -d); trap 'rm -rf "$Z"' EXIT; TITLE="Goggles $NN"; [ $M = v2 ] && TITLE='FPV Goggles V2'; mkdir -p out "$Z/l/$S-linux/mods" "$Z/l/$S-linux/files" "$Z/w/$S-windows/mods" "$Z/w/$S-windows/files" "$Z/w/$S-windows/emulator" "$Z/w/$S-windows/source/tools"
 L=$Z/l/$S-linux; W=$Z/w/$S-windows
-cp -r build.sh setup.sh start.sh g3emu.py usbcable.py live.py hostdecode.py livesignal.py livedigital.py videochip.py g3install.py LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt MODEL $EX bin etc src tests tools signals "$L/"
+cp -r build.sh setup.sh start.sh g3emu.py obsview.py obs usbcable.py live.py hostdecode.py livesignal.py livedigital.py videochip.py g3install.py LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt MODEL $EX bin etc src tests tools signals "$L/"
 cp $PIC "$L/"; echo $U > "$L/UPDATE"; sed "s/@U@/$U/" $RM > "$L/README.md"; cp $T/mods.txt "$L/mods/put-zips-here.txt"; cp files/put-files-here.txt "$L/files/"
 [ $M = g3 ] || find "$L/tests" -name '*.py' ! -name common.py ! -name start.py ! -name "$M.py" -exec rm {} +
 # Only ship source. Local native/ can contain checkout trees and Mac executables.
@@ -27,7 +27,7 @@ esac
 [ $M = v2 ] && { find "$L/tests" -name '*.py' -exec rm {} +; cp tests/v2.py "$L/tests/"; rm -rf "$L/signals" "$L/v2/bin/UPDATE"; find "$L/bin" -type f ! -name g3boot -exec rm {} +; cp -r v2 "$W/source/"; rm -f "$W"/source/v2/README* "$W/source/v2/emulator-overview.png"; }
 crlf() { sed 's/\r*$/\r/' "$1"; }
 sed "s/Goggles 3 emulator/$TITLE emulator, Update $U/" win/START.bat > "$W/START.bat"; sed "s/@U@/$U/" $T/README.txt | crlf - > "$W/README.txt"; crlf $T/mods.txt > "$W/mods/put-zips-here.txt"; cp files/put-files-here.txt "$W/files/put-files-here.txt"
-cp -r g3emu.py usbcable.py live.py hostdecode.py livesignal.py livedigital.py videochip.py $([ $M = v2 ] || echo signals) tools/iqconv.py g3setup.py g3install.py disks.pack parts.json win/windows.py MODEL LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt "$W/emulator/"; echo $U > "$W/emulator/UPDATE"
+cp -r g3emu.py obsview.py obs usbcable.py live.py hostdecode.py livesignal.py livedigital.py videochip.py $([ $M = v2 ] || echo signals) tools/iqconv.py g3setup.py g3install.py disks.pack parts.json win/windows.py MODEL LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt "$W/emulator/"; echo $U > "$W/emulator/UPDATE"
 cp -r src etc bin build.sh setup.sh MODEL "$W/source/"; cp tools/mkpack.py tools/made_up_telemetry.py "$W/source/tools/"
 cp etc/settings-$M.txt "$L/settings.txt"; crlf etc/settings-$M.txt > "$W/settings.txt"; rm -f "$L"/etc/settings-*.txt "$W"/source/etc/settings-*.txt
 find "$Z" -name __pycache__ -prune -exec rm -rf {} +

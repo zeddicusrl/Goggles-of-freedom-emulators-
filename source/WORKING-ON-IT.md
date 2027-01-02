@@ -20,6 +20,8 @@ One source for every model. The file `MODEL` says which one is built: `g3`, `g2`
 
 **In the source, not in the zips yet:** LAP87's pull request 10. Goggles 2 and Integra show the USB id `2ca3:0021` with adb on, the N3 uses its own adb mode, and `tests/usbcable.py` tests the cable without root or QEMU. The Integra's id is assumed from the Goggles 2.
 
+Also not in the zips yet: `obs = yes` ([obs/README.md](obs/README.md)). `obsview.py` hands the pictures of `live.py` to OBS and judges whether the signal is there; `obs/view.js` shows it and has its own clock. By itself it is the tool [Goggles View for OBS](../OBS%20Goggles%20View/), packed with `sh obs/pack.sh`. Test: `tests/obsview.py`.
+
 **Before them, Goggles 2 Update 9 and Goggles Integra Update 2** were made from that day's source, with the four antennas of pull request 7. **Goggles 3 Update 10** was made just before; the change does not touch it. Pull requests 5 and 6 are in all of them. The USB fix of pull request 6 can't be seen failing on Linux: the pretend processor does not fault where a Mac's own one does. Put a kprobe on `dma_direct_unmap_sg` instead and cancel a read of 16385 bytes: it must not be called.
 
 **Before them, Goggles 3 Update 9** was made just before pull request 5 (flight telemetry, camera, delay tests; `native/FLIGHT.md`), which was not in its zips. New in it (Themes, Analog 0.9, 512 MB memory, the menu stays on when Tinkerglass is killed). N3 and V2 share `g3init`, `glasses.c` and `ew.c` with it and were not started again with these changes: do that before their next zips.

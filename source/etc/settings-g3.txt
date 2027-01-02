@@ -5,6 +5,9 @@ adb = no
 # It needs a USB/IP program: README, "As a USB device". Unplug real goggles first. Not on a Mac.
 usb = no
 
+# yes: OBS on this computer can show and record the live picture that goes into the goggles, with a warning when the signal is lost. README: obs/README.md
+obs = no
+
 # yes: time in the goggles runs slowly, so that heavy video programs keep up. Everything then takes several times longer.
 slow = no
 

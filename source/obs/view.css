@@ -1,0 +1,13 @@
+html { background: #000 } html.only { background: transparent }
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #fff }
+#picture { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) }
+.lost #picture { filter: grayscale(1) brightness(.35) }
+.live #picture { filter: none }                     /* the picture itself still comes: snow. Never hide that */
+#edge { position: absolute; inset: 0; box-sizing: border-box; display: none; border: 2.2vh solid #d40000 }
+#warning { position: absolute; left: 0; right: 0; top: 36%; display: none; padding: 2.4vh 0 2.8vh; text-align: center; background: #d40000 }
+#warning b { display: block; font-size: 13vh; line-height: 1.1; letter-spacing: .04em }
+#warning span { font-size: 4.2vh }
+.lost #edge, .lost #warning { display: block }
+.live #warning { top: auto; bottom: 0; padding: 1vh 0 2.4vh } .live #warning b { font-size: 9vh }
+#note { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%); display: none; padding: 1vh 2.4vh; font-size: 4vh; white-space: nowrap; background: #ffb000; color: #000 }
+.note #note { display: block }
