@@ -1,3 +1,42 @@
+diff --git a/accel/tcg/cpu-exec.c b/accel/tcg/cpu-exec.c
+index 4497701..c97104c 100644
+--- a/accel/tcg/cpu-exec.c
++++ b/accel/tcg/cpu-exec.c
+@@ -784,6 +784,24 @@ static inline bool icount_exit_request(CPUState *cpu)
+     return cpu->neg.icount_decr.u16.low + cpu->icount_extra == 0;
+ }
+ 
++#ifndef CONFIG_USER_ONLY
++/*
++ * A pending but masked interrupt stays pending while the guest's handler
++ * runs.  Notice that without the BQL.  A request that arrives meanwhile
++ * sets icount_decr.u16.high afterwards, which brings us back here.
++ */
++static inline bool cpu_interrupts_masked(CPUState *cpu)
++{
++    const TCGCPUOps *tcg_ops = cpu->cc->tcg_ops;
++
++    return tcg_ops->cpu_interrupt_masked &&
++           replay_mode == REPLAY_MODE_NONE &&
++           !cpu->singlestep_flags &&
++           tcg_ops->cpu_interrupt_masked(cpu,
++                                         qatomic_read(&cpu->interrupt_request));
++}
++#endif
++
+ static inline bool cpu_handle_interrupt(CPUState *cpu,
+                                         TranslationBlock **last_tb)
+ {
+@@ -807,7 +825,8 @@ static inline bool cpu_handle_interrupt(CPUState *cpu,
+ #ifdef CONFIG_USER_ONLY
+     assert(!cpu_test_interrupt(cpu, ~0));
+ #else
+-    if (unlikely(cpu_test_interrupt(cpu, ~0))) {
++    if (unlikely(cpu_test_interrupt(cpu, ~0)) &&
++        !cpu_interrupts_masked(cpu)) {
+         bql_lock();
+         if (cpu_test_interrupt(cpu, CPU_INTERRUPT_DEBUG)) {
+             cpu_reset_interrupt(cpu, CPU_INTERRUPT_DEBUG);
 diff --git a/fpu/softfloat.c b/fpu/softfloat.c
 index bc244a4..ce336d4 100644
 --- a/fpu/softfloat.c
@@ -38,6 +77,202 @@ index bc244a4..ce336d4 100644
 +        }
 +    }
  }
+diff --git a/include/accel/tcg/cpu-ops.h b/include/accel/tcg/cpu-ops.h
+index 4195a29..6462f9f 100644
+--- a/include/accel/tcg/cpu-ops.h
++++ b/include/accel/tcg/cpu-ops.h
+@@ -191,6 +191,13 @@ struct TCGCPUOps {
+     void (*leaving_halt)(CPUState *cpu);
+     /** @do_interrupt: Callback for interrupt handling.  */
+     void (*do_interrupt)(CPUState *cpu);
++    /**
++     * @cpu_interrupt_masked: optional; called without the BQL.  Return true
++     * if cpu_exec_interrupt would certainly do nothing for these requests.
++     * Any change that unmasks them must end the TB and return to the main
++     * loop, as it must for cpu_exec_interrupt.
++     */
++    bool (*cpu_interrupt_masked)(CPUState *cpu, int interrupt_request);
+     /** @cpu_exec_interrupt: Callback for processing interrupts in cpu_exec */
+     bool (*cpu_exec_interrupt)(CPUState *cpu, int interrupt_request);
+     /** @cpu_exec_reset: Callback for reset in cpu_exec.  */
+diff --git a/system/cpus.c b/system/cpus.c
+index 9857322..ec8c8c2 100644
+--- a/system/cpus.c
++++ b/system/cpus.c
+@@ -30,6 +30,7 @@
+ #include "system/hw_accel.h"
+ #include "exec/cpu-common.h"
+ #include "qemu/thread.h"
++#include "qemu/processor.h"
+ #include "qemu/main-loop.h"
+ #include "qemu/plugin.h"
+ #include "system/cpus.h"
+@@ -513,11 +514,49 @@ void rust_bql_mock_lock(void)
+  * The BQL is taken from so many places that it is worth profiling the
+  * callers directly, instead of funneling them all through a single function.
+  */
++/*
++ * The BQL is mostly held for a few microseconds, far less than it takes to
++ * put a thread to sleep and wake it.  With several busy vCPU threads, going
++ * to sleep at once keeps them all queueing.  So try for a short while first.
++ * QEMU_BQL_SPIN sets the number of tries, 0 turns it off.
++ */
++static int bql_spin_tries = 100;
++
++static void __attribute__((constructor)) bql_spin_init(void)
++{
++    const char *e = getenv("QEMU_BQL_SPIN");
++
++    if (e) {
++        bql_spin_tries = atoi(e);
++    } else if (g_get_num_processors() < 2) {
++        bql_spin_tries = 0;
++    }
++}
++
++static bool bql_spin(const char *file, int line)
++{
++    int i, j, pause = 1;
++
++    for (i = 0; i < bql_spin_tries; i++) {
++        if (qemu_mutex_trylock_impl(&bql, file, line) == 0) {
++            return true;
++        }
++        for (j = 0; j < pause; j++) {
++            cpu_relax();
++        }
++        pause = MIN(pause * 2, 8);
++    }
++    return false;
++}
++
+ void bql_lock_impl(const char *file, int line)
+ {
+     QemuMutexLockFunc bql_lock_fn = qatomic_read(&bql_mutex_lock_func);
+ 
+     g_assert(!bql_locked());
++    if (bql_spin(file, line)) {
++        return;
++    }
+     bql_lock_fn(&bql, file, line);
+ }
+ 
+diff --git a/target/arm/cpregs.h b/target/arm/cpregs.h
+index ce651a4..3650143 100644
+--- a/target/arm/cpregs.h
++++ b/target/arm/cpregs.h
+@@ -154,6 +154,12 @@ enum {
+      * ARM pseudocode function CheckFPMREnabled().
+      */
+     ARM_CP_FPMR                  = 1 << 23,
++    /*
++     * Flag: an ARM_CP_IO register whose readfn is safe without the BQL: it
++     * only reads this vCPU's own state and the (seqlock protected) virtual
++     * clock.  Ignored with icount.  Writes still take the BQL.
++     */
++    ARM_CP_READ_NO_BQL           = 1 << 24,
+ };
+ 
+ /*
+diff --git a/target/arm/cpu-irq.c b/target/arm/cpu-irq.c
+index 883e8a1..4752f51 100644
+--- a/target/arm/cpu-irq.c
++++ b/target/arm/cpu-irq.c
+@@ -169,6 +169,19 @@ static inline bool arm_excp_unmasked(CPUState *cs, unsigned int excp_idx,
+     return unmasked || pstate_unmasked;
+ }
+ 
++/* Only the common simple case: an IRQ for EL1, masked by PSTATE.I */
++bool arm_cpu_interrupt_masked(CPUState *cs, int interrupt_request)
++{
++    CPUARMState *env = cpu_env(cs);
++
++    return interrupt_request == CPU_INTERRUPT_HARD &&
++           (env->daif & PSTATE_I) &&
++           arm_current_el(env) == 1 &&
++           !arm_feature(env, ARM_FEATURE_M) &&
++           !arm_feature(env, ARM_FEATURE_EL2) &&
++           !arm_feature(env, ARM_FEATURE_EL3);
++}
++
+ bool arm_cpu_exec_interrupt(CPUState *cs, int interrupt_request)
+ {
+     CPUARMState *env = cpu_env(cs);
+diff --git a/target/arm/cpu.c b/target/arm/cpu.c
+index dde03ff..a3df63c 100644
+--- a/target/arm/cpu.c
++++ b/target/arm/cpu.c
+@@ -2631,6 +2631,7 @@ static const TCGCPUOps arm_tcg_ops = {
+     .tlb_fill_align = arm_cpu_tlb_fill_align,
+     .pointer_wrap = aprofile_pointer_wrap,
+     .cpu_exec_interrupt = arm_cpu_exec_interrupt,
++    .cpu_interrupt_masked = arm_cpu_interrupt_masked,
+     .leaving_halt = arm_cpu_leaving_halt,
+     .cpu_exec_reset = cpu_reset,
+     .do_interrupt = arm_cpu_do_interrupt,
+diff --git a/target/arm/helper.c b/target/arm/helper.c
+index f413b15..a1dfdb9 100644
+--- a/target/arm/helper.c
++++ b/target/arm/helper.c
+@@ -2274,7 +2274,7 @@ static const ARMCPRegInfo generic_timer_cp_reginfo[] = {
+     },
+     { .name = "CNTP_CTL_EL0", .state = ARM_CP_STATE_AA64,
+       .opc0 = 3, .opc1 = 3, .crn = 14, .crm = 2, .opc2 = 1,
+-      .type = ARM_CP_IO, .access = PL0_RW,
++      .type = ARM_CP_IO | ARM_CP_READ_NO_BQL, .access = PL0_RW,
+       .accessfn = gt_ptimer_access,
+       .nv2_redirect_offset = 0x180 | NV2_REDIR_NV1,
+       .fieldoffset = offsetof(CPUARMState, cp15.c14_timer[GTIMER_PHYS].ctl),
+@@ -2292,7 +2292,7 @@ static const ARMCPRegInfo generic_timer_cp_reginfo[] = {
+     },
+     { .name = "CNTV_CTL_EL0", .state = ARM_CP_STATE_AA64,
+       .opc0 = 3, .opc1 = 3, .crn = 14, .crm = 3, .opc2 = 1,
+-      .type = ARM_CP_IO, .access = PL0_RW,
++      .type = ARM_CP_IO | ARM_CP_READ_NO_BQL, .access = PL0_RW,
+       .accessfn = gt_vtimer_access,
+       .nv2_redirect_offset = 0x170 | NV2_REDIR_NV1,
+       .fieldoffset = offsetof(CPUARMState, cp15.c14_timer[GTIMER_VIRT].ctl),
+@@ -2333,23 +2333,23 @@ static const ARMCPRegInfo generic_timer_cp_reginfo[] = {
+     },
+     /* The counter itself */
+     { .name = "CNTPCT", .cp = 15, .crm = 14, .opc1 = 0,
+-      .access = PL0_R, .type = ARM_CP_64BIT | ARM_CP_NO_RAW | ARM_CP_IO,
++      .access = PL0_R, .type = ARM_CP_64BIT | ARM_CP_NO_RAW | ARM_CP_IO | ARM_CP_READ_NO_BQL,
+       .accessfn = gt_pct_access,
+       .readfn = gt_cnt_read,
+     },
+     { .name = "CNTPCT_EL0", .state = ARM_CP_STATE_AA64,
+       .opc0 = 3, .opc1 = 3, .crn = 14, .crm = 0, .opc2 = 1,
+-      .access = PL0_R, .type = ARM_CP_NO_RAW | ARM_CP_IO,
++      .access = PL0_R, .type = ARM_CP_NO_RAW | ARM_CP_IO | ARM_CP_READ_NO_BQL,
+       .accessfn = gt_pct_access, .readfn = gt_cnt_read,
+     },
+     { .name = "CNTVCT", .cp = 15, .crm = 14, .opc1 = 1,
+-      .access = PL0_R, .type = ARM_CP_64BIT | ARM_CP_NO_RAW | ARM_CP_IO,
++      .access = PL0_R, .type = ARM_CP_64BIT | ARM_CP_NO_RAW | ARM_CP_IO | ARM_CP_READ_NO_BQL,
+       .accessfn = gt_vct_access,
+       .readfn = gt_virt_cnt_read,
+     },
+     { .name = "CNTVCT_EL0", .state = ARM_CP_STATE_AA64,
+       .opc0 = 3, .opc1 = 3, .crn = 14, .crm = 0, .opc2 = 2,
+-      .access = PL0_R, .type = ARM_CP_NO_RAW | ARM_CP_IO,
++      .access = PL0_R, .type = ARM_CP_NO_RAW | ARM_CP_IO | ARM_CP_READ_NO_BQL,
+       .accessfn = gt_vct_access, .readfn = gt_virt_cnt_read,
+     },
+     /* Comparison value, indicating when the timer goes off */
+diff --git a/target/arm/internals.h b/target/arm/internals.h
+index 033d6d6..b93aa5a 100644
+--- a/target/arm/internals.h
++++ b/target/arm/internals.h
+@@ -1254,6 +1254,8 @@ static inline const char *aarch32_mode_name(uint32_t psr)
+  * arm_cpu_exec_interrupt(): Implementation of the cpu_exec_inrerrupt hook.
+  */
+ bool arm_cpu_exec_interrupt(CPUState *cs, int interrupt_request);
++/* cpu_interrupt_masked hook: true if the IRQ is certainly masked */
++bool arm_cpu_interrupt_masked(CPUState *cs, int interrupt_request);
+ 
+ /**
+  * arm_cpu_update_virq: Update CPU_INTERRUPT_VIRQ bit in cs->interrupt_request
 diff --git a/target/arm/tcg/fps_host_x86.h b/target/arm/tcg/fps_host_x86.h
 new file mode 100644
 index 0000000..8738e20
@@ -138,6 +373,72 @@ index 0000000..8738e20
 +#else
 +#define HAVE_HOST_FPS 0
 +#endif
+diff --git a/target/arm/tcg/helper-a64.c b/target/arm/tcg/helper-a64.c
+index fdfa220..1588be3 100644
+--- a/target/arm/tcg/helper-a64.c
++++ b/target/arm/tcg/helper-a64.c
+@@ -686,9 +686,11 @@ void HELPER(exception_return)(CPUARMState *env, uint64_t new_pc)
+         goto illegal_return;
+     }
+ 
+-    bql_lock();
+-    arm_call_pre_el_change_hook(cpu);
+-    bql_unlock();
++    if (!QLIST_EMPTY(&cpu->pre_el_change_hooks)) {
++        bql_lock();
++        arm_call_pre_el_change_hook(cpu);
++        bql_unlock();
++    }
+ 
+     if (!return_to_aa64) {
+         env->aarch64 = false;
+@@ -753,9 +755,11 @@ void HELPER(exception_return)(CPUARMState *env, uint64_t new_pc)
+      */
+     aarch64_sve_change_el(env, cur_el, new_el, return_to_aa64);
+ 
+-    bql_lock();
+-    arm_call_el_change_hook(cpu);
+-    bql_unlock();
++    if (!QLIST_EMPTY(&cpu->el_change_hooks)) {
++        bql_lock();
++        arm_call_el_change_hook(cpu);
++        bql_unlock();
++    }
+ 
+     return;
+ 
+diff --git a/target/arm/tcg/op_helper.c b/target/arm/tcg/op_helper.c
+index c2fdad7..4617987 100644
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -18,6 +18,7 @@
+  */
+ #include "qemu/osdep.h"
+ #include "qemu/main-loop.h"
++#include "exec/icount.h"
+ #include "cpu.h"
+ #include "exec/target_page.h"
+ #include "helper.h"
+@@ -1258,7 +1259,8 @@ uint32_t HELPER(get_cp_reg)(CPUARMState *env, const void *rip)
+     const ARMCPRegInfo *ri = rip;
+     uint32_t res;
+ 
+-    if (ri->type & ARM_CP_IO) {
++    if ((ri->type & ARM_CP_IO) &&
++        (!(ri->type & ARM_CP_READ_NO_BQL) || icount_enabled())) {
+         bql_lock();
+         res = ri->readfn(env, ri);
+         bql_unlock();
+@@ -1287,7 +1289,8 @@ uint64_t HELPER(get_cp_reg64)(CPUARMState *env, const void *rip)
+     const ARMCPRegInfo *ri = rip;
+     uint64_t res;
+ 
+-    if (ri->type & ARM_CP_IO) {
++    if ((ri->type & ARM_CP_IO) &&
++        (!(ri->type & ARM_CP_READ_NO_BQL) || icount_enabled())) {
+         bql_lock();
+         res = ri->readfn(env, ri);
+         bql_unlock();
 diff --git a/target/arm/tcg/translate-a64.c b/target/arm/tcg/translate-a64.c
 index d2167d1..058eb2f 100644
 --- a/target/arm/tcg/translate-a64.c

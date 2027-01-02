@@ -1,6 +1,6 @@
 # A faster QEMU for the emulators (test, not in any zip yet)
 
-QEMU runs the goggles' ARM programs on your computer. Avatar decoders work with 16-bit floating point numbers, eight at a time. Real goggles do that in one instruction. QEMU 11.2.0 does it in software, one number at a time. This patch lets QEMU use your PC's own float instructions for it, and for some 32-bit float work.
+QEMU runs the goggles' ARM programs on your computer. Avatar decoders work with 16-bit floating point numbers, eight at a time. Real goggles do that in one instruction. QEMU 11.2.0 does it in software, one number at a time. This patch lets QEMU use your PC's own float instructions for it, and for some 32-bit float work. It also makes QEMU's four pretend processor cores wait less for each other.
 
 **State:** works in our tests on Linux and on one Windows PC. Nobody outside this project has tried it. The emulators don't use it yet.
 
@@ -8,7 +8,7 @@ QEMU runs the goggles' ARM programs on your computer. Avatar decoders work with 
 
 **Written with an AI (Claude).** QEMU's own project [limits AI-written code](https://www.qemu.org/docs/master/devel/llm-usage.html): a person has to understand it and be able to explain it. So please don't just pass this on to them.
 
-## What it changes
+## What it changes: float maths
 
 - Vector add, subtract, multiply, multiply-add, minimum, maximum and conversions on 16-bit floats, and the matching 32-bit ones. Single 32-bit add, subtract, multiply and multiply-add.
 - It uses the PC's result only when that must be the same as QEMU's own. In all other cases (very small numbers, NaN, unusual rounding and so on) QEMU's own code runs.
@@ -16,12 +16,26 @@ QEMU runs the goggles' ARM programs on your computer. Avatar decoders work with 
 - At its start QEMU also tests the C library's `fmaf()` and `fma()`. Some Windows libraries round them wrongly.
 - Set `QEMU_NO_HOST_FPV=1` to switch the fast part off and compare.
 
+## What it changes: waiting for the lock (new on 2 January 2027)
+
+QEMU has one big lock. With the video running, its four cores took it about 90,000 times a second. Each time it is held for a few microseconds, but a core that has to wait went to sleep, and waking up took far longer.
+
+- A core now tries for a short moment before it goes to sleep. `QEMU_BQL_SPIN=0` switches that off, another number sets how often it tries (100 is normal).
+- Reading the goggles' clock, checking an interrupt that is masked anyway, and returning from the kernel when nobody listens for it no longer take the lock.
+
+Avatar video, Linux server with 4 cores, both with the goggles' kernel option `kpti=off`, two runs each of about 45 seconds:
+
+| | Without this part | With it |
+|---|---|---|
+| nothing else running | 42 and 38 bursts a second | 46 and 51 |
+| three more busy programs | 28 and 27 | 29 and 30 |
+
 ## Build it (Linux)
 
 ```
 git clone --depth 1 --branch v11.2.0 https://gitlab.com/qemu-project/qemu.git
 cd qemu
-git apply /path/to/qemu-11.2.0-host-float.patch
+git apply /path/to/qemu-11.2.0-host-float-and-lock.patch
 mkdir b && cd b
 ../configure --target-list=aarch64-softmmu,aarch64-linux-user --enable-sdl --disable-docs --disable-werror --disable-rust
 ninja

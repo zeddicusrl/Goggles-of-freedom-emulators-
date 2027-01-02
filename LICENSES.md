@@ -16,7 +16,7 @@
 | `source/brand-goggles/avatar-sbc/` | [GPL-2.0-only](source/signals/LICENSE-GPL-2.0.txt), our stand-ins for the board of AVATAR-SBC-VRX |
 | `AVATAR-SBC-VRX Receiver/` | our files MIT and GPL-2.0; inside also the screen program of [AVATAR-SBC-VRX](https://github.com/Fire18Parrot/AVATAR-SBC-VRX) (GPL-2.0, with its source), cairo and other libraries, two fonts and BusyBox; the list is in each zip, folder `licenses` |
 | `source/v2/wtfos/` | programs of others, with their licences beside them: [wtfos-modloader](https://github.com/fpv-wtf/wtfos-modloader) (MIT), [dinit](https://github.com/davmac314/dinit) (Apache-2.0), [inih](https://github.com/benhoyt/inih) (BSD), BusyBox (GPL-2.0, [where its source is](source/v2/wtfos/BUSYBOX.txt)) |
-| `source/qemu-speed/qemu-11.2.0-host-float.patch` | GPL-2.0-or-later, our change to [QEMU](https://www.qemu.org) (GPL-2.0), [text](source/qemu-speed/LICENSE-GPL-2.0.txt) |
+| `source/qemu-speed/qemu-11.2.0-host-float-and-lock.patch` | GPL-2.0-or-later, our change to [QEMU](https://www.qemu.org) (GPL-2.0), [text](source/qemu-speed/LICENSE-GPL-2.0.txt) |
 | `source/v2/src/sdrring.c`, `source/v2/bin/sdrring-emulator.ko` | GPL-2.0 |
 | `source/src/font.h` | drawn from DejaVu Sans, [source/FONT-LICENSE.txt](source/FONT-LICENSE.txt) |
 | `Goggles 3/`, `Goggles 2/`, `Goggles N3/`, `Goggles Integra/`, `FPV Goggles V2/` | the same files, packed; the licences are inside each zip |
