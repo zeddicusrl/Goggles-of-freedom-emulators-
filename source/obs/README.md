@@ -2,7 +2,7 @@
 
 Brings the picture of your goggles tools into [OBS Studio](https://obsproject.com/), so that you can record or stream it, and puts a big red **SIGNAL LOST** over it when the picture stops.
 
-**For the bench and for recording. Not for flying:** the delay was never measured, and the warning only comes half a second after the last picture.
+**For the bench and for recording. Not for flying:** the whole delay from camera to OBS was never measured, and the warning only comes half a second after the last picture.
 
 ![In OBS: the sample video arriving, and three seconds after it stopped](in-obs.png)
 
@@ -46,7 +46,9 @@ Write it into `settings.txt`, or type it while it runs:
 
 - **Tried:** OBS 32.2.2 on a Linux server, with this page as its Browser source: every line of the table except "goggles stopped", with a stand-in for Open58 and with H.265 over UDP, and recorded to a file with the warning in it. "Goggles stopped" was tried with the Goggles 3 emulator, without OBS. `python3 tests/obsview.py` (in the source) checks the rules.
 - **Speed:** that server has no graphics card and OBS itself dropped pictures; about 11 new pictures a second were in the recording. Goggles View took in 720p at 55 to 60.
-- **Not tried:** real Windows, a Mac, a real receiver or adapter, a capture device.
+- **Real Windows 11** (1 January 2027, Update 1): `START.bat` started without a hitch, the made-up picture ran at its full 30 a second in Edge, and the warnings came and went as they should, also when the program was killed. **Not in OBS there:** that PC has none.
+- **Update 2** (only tried on Linux): `receiver` hands over each picture sooner, 70 instead of 269 ms after its data came in, with made-up 720p video at 30 a second. That is this program's part, without radio, OBS or screen. `window`: on a Windows screen set to 150 %, older programs came out at two thirds of their size; the fix has not run on Windows yet.
+- **Not tried:** OBS on Windows, a Mac, a real receiver or adapter, a capture device.
 
 It only reads. It answers on this computer only, port 5780, and refuses other web pages in your browser.
 
