@@ -42,7 +42,14 @@ One Windows 11 PC (Intel i9-12900KS), **busy with other long tests**: 84 to 90 %
 | patched, without the lock's short tries (`QEMU_BQL_SPIN=0`) | `kpti=off` | 8.2 and 7.7 |
 | patched | `kpti=off` | 9.2 and 9.0 |
 
-No crash in eight runs. Our Windows build sometimes writes "GLib: WaitForMultipleObjectsEx failed: The handle is invalid". Nothing went wrong after it, but we don't know the cause yet.
+A second test with the newest patch, same PC, 75 to 80 % busy before each run, second minute of video:
+
+| QEMU | Goggles' kernel | Pictures a second |
+|---|---|---|
+| normal 11.2.0 | as always | 2.2 (one run) |
+| newest patch | `kpti=off` | 12.8 and 14.9 |
+
+The PC had less other work than in the first test, so compare only within one table. No crash in 13 runs. Our Windows build writes "GLib: WaitForMultipleObjectsEx failed: The handle is invalid". In the four runs where we noted the time, it came only while QEMU was switching off. We don't know the cause yet.
 
 Timer stress in the pretend Goggles 3, two runs of 12 seconds each on the Linux server: eight threads that wake up every 1 to 4 ms, alone and beside four busy threads. No sleep ended too early and the clock never ran backwards.
 
