@@ -211,27 +211,9 @@ index dde03ff..a3df63c 100644
      .cpu_exec_reset = cpu_reset,
      .do_interrupt = arm_cpu_do_interrupt,
 diff --git a/target/arm/helper.c b/target/arm/helper.c
-index f413b15..a1dfdb9 100644
+index f413b15..49441eb 100644
 --- a/target/arm/helper.c
 +++ b/target/arm/helper.c
-@@ -2274,7 +2274,7 @@ static const ARMCPRegInfo generic_timer_cp_reginfo[] = {
-     },
-     { .name = "CNTP_CTL_EL0", .state = ARM_CP_STATE_AA64,
-       .opc0 = 3, .opc1 = 3, .crn = 14, .crm = 2, .opc2 = 1,
--      .type = ARM_CP_IO, .access = PL0_RW,
-+      .type = ARM_CP_IO | ARM_CP_READ_NO_BQL, .access = PL0_RW,
-       .accessfn = gt_ptimer_access,
-       .nv2_redirect_offset = 0x180 | NV2_REDIR_NV1,
-       .fieldoffset = offsetof(CPUARMState, cp15.c14_timer[GTIMER_PHYS].ctl),
-@@ -2292,7 +2292,7 @@ static const ARMCPRegInfo generic_timer_cp_reginfo[] = {
-     },
-     { .name = "CNTV_CTL_EL0", .state = ARM_CP_STATE_AA64,
-       .opc0 = 3, .opc1 = 3, .crn = 14, .crm = 3, .opc2 = 1,
--      .type = ARM_CP_IO, .access = PL0_RW,
-+      .type = ARM_CP_IO | ARM_CP_READ_NO_BQL, .access = PL0_RW,
-       .accessfn = gt_vtimer_access,
-       .nv2_redirect_offset = 0x170 | NV2_REDIR_NV1,
-       .fieldoffset = offsetof(CPUARMState, cp15.c14_timer[GTIMER_VIRT].ctl),
 @@ -2333,23 +2333,23 @@ static const ARMCPRegInfo generic_timer_cp_reginfo[] = {
      },
      /* The counter itself */

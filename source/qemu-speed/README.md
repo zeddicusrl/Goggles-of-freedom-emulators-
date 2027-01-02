@@ -22,7 +22,7 @@ QEMU runs the goggles' ARM programs on your computer. Avatar decoders work with 
 QEMU has one big lock. With the video running, its four cores took it about 90,000 times a second. Each time it is held for a few microseconds, but a core that has to wait went to sleep, and waking up took far longer.
 
 - A core now tries for a short moment before it goes to sleep. `QEMU_BQL_SPIN=0` switches that off, another number sets how often it tries (100 is normal).
-- Reading the goggles' clock, checking an interrupt that is masked anyway, and returning from the kernel when nobody listens for it no longer take the lock.
+- Reading the goggles' clock (not its timer control registers, those keep the lock), checking an interrupt that is masked anyway, and returning from the kernel when nobody listens for it no longer take the lock.
 
 Avatar video, Linux server with 4 cores, both with the goggles' kernel option `kpti=off`, two runs each of about 45 seconds:
 
@@ -43,6 +43,24 @@ One Windows 11 PC (Intel i9-12900KS), **busy with other long tests**: 84 to 90 %
 | patched | `kpti=off` | 9.2 and 9.0 |
 
 No crash in eight runs. Our Windows build sometimes writes "GLib: WaitForMultipleObjectsEx failed: The handle is invalid". Nothing went wrong after it, but we don't know the cause yet.
+
+Timer stress in the pretend Goggles 3, two runs of 12 seconds each on the Linux server: eight threads that wake up every 1 to 4 ms, alone and beside four busy threads. No sleep ended too early and the clock never ran backwards.
+
+| | Normal QEMU 11.2.0 | Patched |
+|---|---|---|
+| alone: average and longest delay | 0.65 and 8.5 ms | 0.45 and 5.7 ms |
+| beside busy threads | 1.9 and 14.2 ms | 0.5 and 14.5 ms |
+| wake-ups a second beside busy threads | 1984 | 3229 |
+
+How often a core tries before it sleeps, same video, `kpti=off`, about 40 seconds for each number:
+
+| `QEMU_BQL_SPIN` | Nothing else running | Three more busy programs |
+|---|---|---|
+| 0 | 39 and 49 bursts a second | 29 |
+| 32 | 51 | 31 |
+| 100 (normal) | 59 | 33 |
+
+More bursts also arrived late with it on the busy server: 74, 147 and 141 in 40 seconds.
 
 ## Build it (Linux)
 
