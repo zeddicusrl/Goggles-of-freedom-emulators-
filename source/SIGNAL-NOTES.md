@@ -78,6 +78,7 @@ mabur's own sources had no licence on 31 December 2026, so neither our build nor
 | `slow = yes` | every block read at 40 MHz, 64-QAM; picture after about a minute; about 14 of 143 bursts a second |
 | VTX off, then on | the mod warns, then the picture comes back |
 | without `slow` | often no picture: changing to 40 MHz takes longer than the 10 s the mod trusts a VTX's number |
+| once on a real Windows PC, 1 January 2027 | picture, VTX off and on, BACK: all fine, about 10 times slower than real. [Details](../README.md#goggles-3-update-12-with-open-avatar) |
 
 **A signal for it:** 64 bytes of header (`FIQ1`, see `src/sparrow2.c`, `air_open`), then I and Q as signed bytes at 15.36 or 27 million samples a second. `tools/iqconv.py radio REC.cs16 OUT.iq` makes one from a recording.
 
