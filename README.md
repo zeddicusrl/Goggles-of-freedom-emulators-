@@ -16,7 +16,7 @@ The newest version for each pair of DJI goggles, each in its own folder:
 
 | | Windows | Mac (new) | Linux | Version | How to |
 |---|---|---|---|---|---|
-| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2011.zip) | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2011.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2011.zip) | Update 11: shows up as a [USB device](#plug-the-pretend-goggles-into-a-computer-new), so that installers can be practised. Since Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
+| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%2012.zip) | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%2012.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%2012.zip) | Update 12: [Walksnail Avatar with open-avatar](#walksnail-avatar-with-open-avatar-new-in-goggles-3-update-12) on the pretend radio. Since Update 11: shows up as a [USB device](#plug-the-pretend-goggles-into-a-computer-new), so that installers can be practised. Since Update 10: cancelling large radio transfers no longer crashes a Mac in fast mode; flight data and camera from tgemu. Since Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
 | [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%2010.zip) | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%2010.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%2010.zip) | Update 10, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video, pretend radio with the raw samples of four antennas (by Naco), flight data and camera from tgemu | [readme](source/g2/README.md) |
 | [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%204.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); live video | [readme](source/n3/README.md) |
 | [Goggles Integra](Goggles%20Integra/) (new, first version) | [Windows](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Mac](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, now also as a [USB device](#plug-the-pretend-goggles-into-a-computer-new); pretend radio (also four antennas, by Naco), live video; for people who port mods, no mod tried in it yet | [readme](source/integra/README.md) |
@@ -61,6 +61,17 @@ Mods that receive with the goggles' own radio can now run from start to picture.
 - **Pretended:** the radio and the signal. What a mod loads into the radio's own processor is only counted, never run. So it says nothing about range, heat or a wrong radio image.
 - **Slow motion:** 30 to 90 times slower than real.
 - **Not tested:** this on real Windows, real OpenIPC recordings. Short raw ones would help. [Notes](source/SIGNAL-NOTES.md)
+
+### Walksnail Avatar with open-avatar (new in Goggles 3 Update 12)
+
+[open-avatar](https://github.com/Rockthecasbahh/open-avatar) by Rockthecasbahh brings its own radio program for the goggles' radio. The emulator now answers it and plays a Walksnail Moonlight VTX on the other end. The mod scans, calls the VTX, links, changes to the 40 MHz channel and shows the picture:
+
+![open-avatar's page in the menu, and the picture of the made-up VTX](source/open-avatar.png)
+
+- **How:** its zip and a Tinkerglass newer than 0.4.0 in `mods`, ffmpeg on this computer, `slow = yes` in `settings.txt`. Type `live moonlight`, then More, open-avatar, Start. About a minute to the first picture, then about ten times slower than real. `hold BACK 10` leaves it.
+- **Try a lost signal:** `live off` switches the VTX off, `live moonlight` on again.
+- **Pretended:** the radio, the VTX and the video chip. The mod's radio and DSP programs are counted, never run. So it says nothing about real reception, range, heat or sending, and binding can't be tried.
+- **Not tested:** this on a real Windows PC or a Mac.
 
 ### Avatar video from the mod's own menu (Goggles 3)
 

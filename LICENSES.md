@@ -6,7 +6,8 @@
 | `source/native/tg_link.py` | AGPL-3.0-or-later, [text](source/LICENSE-AGPL-3.0.txt). Uses a separate [tgemu](https://github.com/tinkerglass-org/tgemu) checkout. |
 | `source/src/sdcap.c`, `source/g3install.py` | AGPL-3.0-or-later, [source/LICENSE-AGPL-3.0.txt](source/LICENSE-AGPL-3.0.txt) |
 | `source/signals/ascent-tx`, `ascent-rx`, `source/src/signals/ascent-*.c`, `ar8030_burst_test_data.c` | AGPL-3.0-or-later, with code of the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) by bkleiner (d21180d) |
-| `source/signals/avatar-tree.hevc` | MIT, a clip of our own sample video |
+| `source/signals/moonlight-tx`, `source/src/signals/moonlight-tx.c`, `source/src/signals/open-avatar/` | AGPL-3.0-or-later; the folder is a part of [open-avatar](https://github.com/Rockthecasbahh/open-avatar) by Rockthecasbahh and contributors (234f181), unchanged |
+| `source/signals/avatar-tree.hevc`, `moonlight.hevc` | MIT, a clip of our own sample video |
 | `source/signals/openipc-tx`, `source/src/signals/openipc-tx.c`, `source/src/signals/falcon-link/` | [GPL-2.0](source/src/signals/falcon-link/LICENSE-GPL-2.0.txt), our sender of the made-up OpenIPC signal; `falcon-link` is code of [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon) (6511e51), unchanged |
 | `source/signals/signal-hdzero` | [GPL-2.0](source/signals/LICENSE-GPL-2.0.txt), `kp_gen` of [fpvDROID](https://github.com/Auburn/fpvDROID), unchanged; its source is there, at 61d856a |
 | `source/native/iq.cpp`, `source/native/iqp.h`, `source/native/channel.h`, `source/native/stream.cpp` | [GPL-2.0-only](source/signals/LICENSE-GPL-2.0.txt), by mishanw; built with code of [fpvDROID](https://github.com/Auburn/fpvDROID) (61d856a) and [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv) (c9c5c51), which is not in here |
@@ -40,6 +41,7 @@ The emulator's setup downloads the Android 9 system image (FPV Goggles V2: Andro
 - the fpv.wtf team for [WTFOS](https://github.com/fpv-wtf/wtfos) and [dji-moonlight-shim](https://github.com/fpv-wtf/dji-moonlight-shim)
 - the Analog mod, fpvOS, OpenDJI and Open58
 - [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv), the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) and [fpvDROID](https://github.com/Auburn/fpvDROID), whose decoders and test signals the emulator uses
+- [open-avatar](https://github.com/Rockthecasbahh/open-avatar) by Rockthecasbahh and contributors, from whose public source our pretend radio learned how the mod's radio program talks
 - [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon) by djedenn, whose OpenIPC link code our made-up signal uses, and [OpenIPC mabur](https://github.com/mikecarr/tinkerglass-mod-openipc-mabur) by mikecarr, which was a second check of it (none of it is in here)
 - MH1412 and RUB-SysSec, whose public recordings were used for checking (not included)
 

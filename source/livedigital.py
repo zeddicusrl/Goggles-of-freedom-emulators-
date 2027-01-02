@@ -6,6 +6,7 @@
 Which program: one in the folder files (open_ofdm_view, kooka-core..., ascent-rx), so that you can try your own build; else the installed mod's; else the one in a zip in the folder mods.
 HDZero's mod draws its picture itself. Avatar and Ascent give H.265, for which real goggles have a chip and these have none: this computer's ffmpeg decodes that and sends the picture back.
   openipc [REC]        different: this one is on the air of the PRETEND RADIO (src/sparrow2.c). The Falcon mod, opened from its menu, loads that radio, tunes it and finds the signal the way it does on real goggles. Made up, or a .iq (FIQ1) or .cs16
+  moonlight            a made-up Walksnail Moonlight VTX on the pretend radio, for the mod open-avatar, opened from its menu (src/moonlight.h)
   radio REC            any recording on the pretend radio, for whichever mod uses the goggles' own radio
 Nothing real is tuned, nothing is sent. SPDX: MIT"""
 import base64, json, lzma, os, re, shlex, shutil, struct, subprocess, tempfile, threading, time, zipfile
@@ -171,4 +172,21 @@ def on_air(live, rest, card):
         try: e.sh(f'rm -f {AIR}/signal {AIR}/speed; ' + (f'kill {pid}' if pid else ''))
         except (OSError, RuntimeError): pass
 def openipc(live, rest): on_air(live, rest, True)
+def moonlight(live, rest):
+    """the VTX of src/moonlight.h. Binding needs real radio waves, so the goggles get a VTX that is bound already, unless they have one"""
+    from live import Trouble
+    e = live.emu; begin(live, '', ()); d = '/data/tinkerglass/data/avatar'
+    if e.sh(f'[ -f {AIR}/state ]')[0]: raise Trouble('These goggles have no pretend radio. Only Goggles 3 has one, and the Moonlight VTX comes with Update 12.')
+    if not e.slow: live.say('For this one put  slow = yes  into settings.txt and start again. Without it the picture often never comes: the mod gives up waiting.')
+    if e.sh(f'[ -s {D}/moonlight ]')[0]: live.say('Making the signal in the goggles. This takes up to a minute.'); t = put(e, ours('moonlight-tx'), 'moonlight-tx'); v = put(e, ours('moonlight.hevc'), 'moonlight.hevc'); e.sh(f'{t} {v} 56 56 > {D}/.m 2>{D}/tx.log && mv {D}/.m {D}/moonlight', 300, check=True)
+    e.sh(f'mkdir -p {d}; [ -s {d}/bound ] || {{ echo 1902fa05 > {d}/bound; echo size=720 > {d}/vtx-1902fa05.conf; }}; echo "5839 {D}/moonlight" > {AIR}/.n && mv {AIR}/.n {AIR}/signal', check=True); was = ''
+    try:
+        live.say('A made-up Moonlight VTX is switched on, 5839 MHz. Open open-avatar in the menu: More, open-avatar, Start. The picture takes about a minute, then it goes in slow motion.')
+        while True:
+            for _ in range(6): live.wait(.5)
+            now = e.sh(f'cat {AIR}/state')[1].strip(); key = re.sub(r', [\d.]+ bursts/s', '', now)
+            if key != was: was = key; print(f'[radio] {now}', flush=True)
+    finally:
+        try: e.sh(f'rm -f {AIR}/signal')
+        except (OSError, RuntimeError): pass
 def radio(live, rest): on_air(live, rest, False)

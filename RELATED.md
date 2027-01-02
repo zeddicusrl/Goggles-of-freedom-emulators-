@@ -18,7 +18,7 @@ As of 31 December 2026. Lots of people are at it. We read these pages; unless it
 
 ## Walksnail Avatar
 
-- [open-avatar](https://github.com/Rockthecasbahh/open-avatar) (AGPL-3.0): Avatar on Goggles 3 without extra hardware, bench only. Run here without a picture: it ends at the missing radio.
+- [open-avatar](https://github.com/Rockthecasbahh/open-avatar) (AGPL-3.0): Avatar on Goggles 3 without extra hardware, bench only. Runs in Goggles 3 Update 12 with a made-up VTX, picture included.
 - [AVATAR-OPENRF](https://github.com/Fire18Parrot/AVATAR-OPENRF) (GPL-2.0): Avatar with a USB adapter on Android and Linux. It can now also make an Avatar signal from any video.
 - [AVATAR-SBC-VRX](https://github.com/Fire18Parrot/AVATAR-SBC-VRX) (GPL-2.0): a small stand-alone Avatar and analog receiver. **Run here:** its screen program, unchanged, in [an emulator of its own](AVATAR-SBC-VRX%20Receiver/). Not its receiver.
 - [g3-walksnail](https://github.com/wdunn001/g3-walksnail) (AGPL-3.0): Avatar on Goggles 3, no live video yet; good notes on the radio's timing.
