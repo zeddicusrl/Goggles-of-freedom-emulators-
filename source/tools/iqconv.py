@@ -6,35 +6,63 @@
   iqconv.py ascent REC.cs16 OUT.fiq [seconds]   as the fpvOS mod's radio program gives it (1 ms pieces at 15.36 MS/s, -0.480 MHz beside the middle), for ascent-rx
   iqconv.py radio  REC.cs16 OUT.iq  [seconds]   for the pretend radio in the goggles (`live radio`): FIQ1 header, 15.36 MS/s, one antenna
 Needs numpy. The levels are relative (dBFS as the adapter gave them), not dBm."""
-import json, os, struct, sys, uuid
+import json, os, struct, sys, tempfile, uuid
+from contextlib import contextmanager
 import numpy as np
 FS = 15.36e6                  # and at most 8192 samples in a frame: the mod's buffer holds no more, longer ones tear the picture or end it
 def meta(p):
-    j = json.load(open(p[:-5] + '.json')); return j['sample_rate'], j.get('centre_hz', 0), j.get('shift_hz', 0)
+    with open(p[:-5] + '.json') as fp: j = json.load(fp)
+    return j['sample_rate'], j.get('centre_hz', 0), j.get('shift_hz', 0)
 def blocks(p, n, limit=None):
     a = np.memmap(p, '<i2', 'r'); a = a[:len(a) // 2 * 2].reshape(-1, 2); m = len(a) if limit is None else min(len(a), int(limit))
     for i in range(0, m, n): yield i, a[i:min(i + n, m)].astype(np.float32).view(np.complex64).reshape(-1)
-def analog(src, out, seconds=None):
+def phase_blocks(src, seconds=None):
+    """Complete 8192-sample phase blocks shared by the IQP and G2 writers."""
     fs, centre, shift = meta(src); up, down = {40e6: (48, 125), 20e6: (96, 125), 10e6: (192, 125)}[fs]
     # overlapping blocks: transform, keep the channel with soft edges, transform back at 15.36 MS/s
     B = down * 2048; O = down * 128; M = up * 2048; hop = B - 2 * O; f = np.fft.fftfreq(B, 1 / fs); half = min(FS, fs) / 2
     g = np.clip((half - np.abs(f)) / (.1 * half), 0, 1).astype(np.float32); m2 = min(M, B) // 2
-    idx = np.r_[np.arange(m2), np.arange(-m2, 0)]; N = 8192; left = np.empty(0, np.uint8); seq = 0; dc = None
+    idx = np.r_[np.arange(m2), np.arange(-m2, 0)]; N = 8192; left = np.empty(0, np.uint8); dc = None
     a = np.memmap(src, '<i2', 'r'); a = a[:len(a) // 2 * 2].reshape(-1, 2); a = a[:int(seconds * fs)] if seconds else a
-    with open(out, 'wb') as fp:
-        for i in range(0, len(a) - B, hop):
-            x = a[max(0, i - O):i + B - O].astype(np.float32).view(np.complex64).reshape(-1)
-            m = x.mean(); dc = m if dc is None else dc * .9 + m * .1; x = x - dc              # the adapter's own offset, before the shift
-            pk = int(min(32767, np.abs(x[::16]).max() / 16))
-            if shift:
-                n = np.arange(max(0, i - O), i + B - O)
-                x = x * np.exp(-2j * np.pi * np.mod(shift / fs * n, 1)).astype(np.complex64)
-            if len(x) < B: x = np.concatenate([np.zeros(B - len(x), np.complex64), x])
-            X = np.fft.fft(x) * g; Y = np.zeros(M, np.complex64); Y[idx] = X[idx]; y = np.fft.ifft(Y)[up * 128:-up * 128]
-            p = np.concatenate([left, (np.rint(np.angle(y) * 128 / np.pi).astype(np.int64) & 255).astype(np.uint8)])
-            while len(p) >= N: fp.write(struct.pack('<IHBBHHI', 0x31505149, seq & 65535, 1, 5, N, pk, 0) + p[:N].tobytes()); seq += 1; p = p[N:]
-            left = p
-    print(f'{seq * N / FS:.2f} s written to {out}')
+    for i in range(0, len(a) - B, hop):
+        x = a[max(0, i - O):i + B - O].astype(np.float32).view(np.complex64).reshape(-1)
+        m = x.mean(); dc = m if dc is None else dc * .9 + m * .1; x = x - dc              # the adapter's own offset, before the shift
+        pk = int(min(32767, np.abs(x[::16]).max() / 16))
+        if shift:
+            n = np.arange(max(0, i - O), i + B - O)
+            x = x * np.exp(-2j * np.pi * np.mod(shift / fs * n, 1)).astype(np.complex64)
+        if len(x) < B: x = np.concatenate([np.zeros(B - len(x), np.complex64), x])
+        X = np.fft.fft(x) * g; Y = np.zeros(M, np.complex64); Y[idx] = X[idx]; y = np.fft.ifft(Y)[up * 128:-up * 128]
+        p = np.concatenate([left, (np.rint(np.angle(y) * 128 / np.pi).astype(np.int64) & 255).astype(np.uint8)])
+        while len(p) >= N:
+            yield p[:N], pk
+            p = p[N:]
+        left = p
+
+@contextmanager
+def output_file(src, out):
+    """Only replace the destination once all records have been written."""
+    if os.path.exists(out) and any(os.path.exists(p) and os.path.samefile(p, out)
+                                   for p in (src, src[:-5] + '.json')):
+        raise ValueError('Choose an output separate from the recording and its metadata')
+    tmp = tempfile.NamedTemporaryFile(dir=os.path.dirname(os.path.abspath(out)), delete=False)
+    try:
+        with tmp:
+            yield tmp
+        os.replace(tmp.name, out)
+    finally:
+        if os.path.exists(tmp.name): os.unlink(tmp.name)
+
+def analog(src, out, seconds=None):
+    count = 0
+    with output_file(src, out) as fp:
+        for seq, (phase, pk) in enumerate(phase_blocks(src, seconds)):
+            fp.write(struct.pack('<IHBBHHI', 0x31505149, seq & 65535, 1, 5, len(phase), pk, 0))
+            fp.write(phase.tobytes())
+            count += len(phase)
+        if not count: raise ValueError('Recording too short for an IQP block')
+    print(f'{count / FS:.2f} s written to {out}')
+
 def resample(src, fout, place, seconds=None):
     """the channel at another rate, its middle at place Hz: overlapping blocks, as above"""
     import math; fs, _, shift = meta(src); g_ = math.gcd(int(fs), int(fout)); up, down = int(fout) // g_, int(fs) // g_; k = max(1, 200000 // down); O = down * max(1, k // 16); B = down * k; M = up * k; hop = B - 2 * O; f = np.fft.fftfreq(B, 1 / fs)
@@ -73,13 +101,28 @@ def radio(src, out, seconds=None):
         for y in resample(src, FS, 0, seconds): n += len(y); fp.write(np.clip(np.rint(np.stack([y.real, y.imag], 1) * gain), -127, 127).astype(np.int8).tobytes())
     print(f'{n / FS:.2f} s written to {out}')
 def radio_g2(src, out, seconds=None):
-    """phase at 15.36 MS/s -> every second sample -> phase steps, 11520 in each record"""
-    t = out + '.iqp'; analog(src, t, seconds); b = open(t, 'rb').read(); os.unlink(t); i = 0; p = []
-    while i + 16 <= len(b): n = struct.unpack_from('<IHBBHHI', b, i)[4]; p.append(np.frombuffer(b, np.uint8, n, i + 16)); i += 16 + n
-    d = np.diff(np.concatenate(p)[::2])
-    with open(out, 'wb') as f:
-        for k in range(len(d) // 11520): f.write(struct.pack('<4I', 0x32474D46, k, 11520, 0) + d[k * 11520:(k + 1) * 11520].tobytes())
-    print(f'{len(d) // 11520} records, {len(d) / 7.68e6:.2f} s')
+    """15.36 MS/s phase to 7.68 MS/s differences, in 1.5 ms FMG2 records."""
+    size = 11520
+    pending = bytearray()
+    previous = None
+    records = 0
+    with output_file(src, out) as fp:
+        for phase, _ in phase_blocks(src, seconds):
+            # Blocks have even length. Keep the step across their boundary.
+            # uint8 subtraction wraps correctly across phase 255 to 0.
+            even = phase[::2]
+            if previous is not None:
+                pending.append((int(even[0]) - previous) % 256)
+            pending.extend(np.diff(even).tobytes())
+            previous = int(even[-1])
+            while len(pending) >= size:
+                fp.write(struct.pack('<4I', 0x32474D46, records, size, 0))
+                fp.write(pending[:size])
+                del pending[:size]
+                records += 1
+        if not records: raise ValueError('Recording too short for a G2 record')
+    print(f'{records} records, {records * size / 7.68e6:.2f} s')
+
 def side(src, out, step=20):
     fs, centre, shift = meta(src); n = int(fs * step / 1000); win = 1024; w = np.hanning(win); rows = []; avg = np.zeros(win); lv = []
     for i, x in blocks(src, n):
